@@ -1,0 +1,6 @@
+numpy
+scipy
+pillow
+moderngl
+faster-whisper
+mcp>=2.2

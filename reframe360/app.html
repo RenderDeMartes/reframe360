@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>reframe360</title>
+<style>
+:root{--bg:#f4f5f2;--panel:#fff;--ink:#1c2320;--dim:#66706b;--line:#d9ddd8;--go:#c8441b;--goink:#fff;--ok:#2c7a4b}
+@media(prefers-color-scheme:dark){:root{--bg:#141816;--panel:#1d2320;--ink:#e8ece9;--dim:#95a09a;--line:#313a35;--go:#f0693c;--goink:#1a0d07;--ok:#6cc48e}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:24px 20px;display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:20px}
+header{grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap}h1{font-size:20px;margin:0 12px 0 0}
+input,textarea,select{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+#folder{flex:1;min-width:240px}textarea{width:100%;min-height:92px;resize:vertical}
+button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--panel);color:inherit;border-radius:6px;padding:8px 14px;cursor:pointer}
+button.go{background:var(--go);border-color:var(--go);color:var(--goink)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+.list{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:10px;padding:10px 14px;border-top:1px solid var(--line);align-items:center}.row:first-child{border-top:0}
+.row b{font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.dim{color:var(--dim);font-size:13px}.acts{display:flex;gap:6px}.acts button{padding:4px 10px;font-size:13px}
+.bar{height:4px;background:var(--line);border-radius:2px;margin-top:6px}.bar i{display:block;height:100%;background:var(--go);border-radius:2px}
+aside{position:sticky;top:20px;align-self:start;display:grid;gap:12px}video{width:100%;border-radius:8px;background:#000;display:block}.err{color:var(--go)}.ok{color:var(--ok)}
+label{display:grid;gap:4px;font-size:13px;color:var(--dim)}label>*{color:var(--ink);font-size:15px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}aside{position:static;order:-1}}
+</style><main><header><h1>reframe360</h1><input id="folder" aria-label="Folder with .insv files" placeholder="Paste the folder that has your .insv files"><button id="open">Open folder</button></header>
+<section><p id="msg" class="dim" role="status"></p><div class="list" id="list" hidden></div></section>
+<aside><video id="vid" controls hidden></video><p id="sum" class="dim" style="margin:0"></p>
+<label>Notes for Claude (optional)<textarea id="notes" placeholder="Show the castle when I talk about it. Keep me on the left for titles."></textarea></label>
+<label>Spoken language<select id="lang"><option value="">Detect</option><option value="es">Spanish</option><option value="en">English</option><option value="fr">French</option><option value="pt">Portuguese</option></select></label>
+<button class="go" id="go" disabled>Reframe with Claude</button></aside></main>
+<script>
+const K="__TOKEN__",$=i=>document.getElementById(i),sel=new Set;let last="",playing="";
+const api=async(n,b={})=>{const r=await fetch("/api/"+n,{method:"POST",headers:{"X-Token":K},body:JSON.stringify(b)}),j=await r.json();if(!r.ok)throw Error(j.error);return j};
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const btn=(x,f)=>{const b=el("button","",x);b.onclick=f;return b};
+function play(p,s){playing=p;$("vid").hidden=false;$("vid").src="/video?k="+K+"&path="+encodeURIComponent(p);$("sum").textContent=s||p.split(/[\\/]/).pop()}
+function count(){$("go").disabled=!sel.size;$("go").textContent=sel.size>1?`Reframe ${sel.size} clips with Claude`:"Reframe with Claude"}
+async function load(folder){let s;try{s=await api("state",folder!=null?{folder}:{})}catch(e){$("msg").textContent=e.message;$("msg").className="err";return}
+ const sig=JSON.stringify(s);if(sig===last)return;last=sig;if(document.activeElement!==$("folder"))$("folder").value=s.folder;
+ $("msg").className="dim";$("msg").textContent=!s.folder?"Open a folder to see its 360 clips.":s.clips.length?`${s.clips.length} clips. Select the ones to reframe.`:"No .insv files in this folder.";
+ $("list").hidden=!s.clips.length;$("list").replaceChildren(...s.clips.map(c=>{const r=el("div","row"),j=s.jobs[c.path],k=el("input");k.type="checkbox";k.checked=sel.has(c.path);k.setAttribute("aria-label",c.name);k.onchange=()=>{k.checked?sel.add(c.path):sel.delete(c.path);count()};
+  const m=el("div");m.append(el("b","",c.name),el("div","dim",c.mb+" MB"+(c.exports.length?` · ${c.exports.length} export${c.exports.length>1?"s":""}`:"")));
+  if(j){const busy=j.state==="working",t=j.log[j.log.length-1]||j.state;m.append(el("div",j.state==="failed"?"err":j.state==="done"?"ok":"dim",t));if(busy&&j.progress){const b=el("div","bar"),i=el("i");i.style.width=j.progress*100+"%";b.append(i);m.append(b)}}
+  const a=el("div","acts");if(j&&["queued","working"].includes(j.state))a.append(btn("Stop",()=>api("stop",{path:c.path})));else if(c.plan)a.append(btn("Export again",()=>api("start",{paths:[c.path],kind:"export"})));
+  if(c.exports.length){const p=c.exports[c.exports.length-1];a.append(btn("Play",()=>play(p,j&&j.summary)),btn("Show file",()=>api("reveal",{path:p})))}
+  r.append(k,m,a);return r}))}
+$("open").onclick=()=>{sel.clear();count();last="";load($("folder").value)};$("folder").onkeydown=e=>{if(e.key==="Enter")$("open").click()};
+$("go").onclick=async()=>{await api("start",{paths:[...sel],notes:$("notes").value,language:$("lang").value});sel.clear();count();last="";load()};
+load();setInterval(()=>load(),1500);
+</script></html>

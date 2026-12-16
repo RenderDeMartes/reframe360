@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+venv/
+.venv/
+build/
+dist/
+_internal/
+*.exe
+*.spec
+*.insv
+*.insp
+*.lrv
+*.mp4
+*.dng
+plan.json
+transcript.json
+.claude/
