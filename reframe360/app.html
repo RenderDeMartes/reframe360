@@ -20,7 +20,7 @@ button.plain{border-color:transparent;background:none;padding:4px 8px;min-height
 
 .top{background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}.top .wrap{display:flex;align-items:center;gap:28px;min-height:68px;padding-block:12px}
 .logo{display:flex;align-items:center;gap:10px;font:600 21px/1 var(--head)}.logo svg{width:30px;height:30px}
-form{display:flex;gap:8px;width:100%}form input{min-width:0;flex:1}#head:empty{display:none}#head{flex:1;max-width:720px;margin-left:auto}
+form{display:flex;gap:8px;width:100%}form input{min-width:0;flex:1}#head:empty{display:none}#head .go{background:var(--panel);border-color:var(--line);color:inherit}#head .go:hover{background:var(--sunk);border-color:var(--edge)}#pick{order:-1}#head{flex:1;max-width:760px;margin-left:auto}
 .alert{background:var(--errbg);color:var(--err);border-radius:10px;padding:10px 14px;font-weight:600;overflow-wrap:anywhere}
 
 .hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:56px;align-items:center;min-height:calc(100vh - 69px);padding-block:48px}
@@ -29,7 +29,12 @@ form{display:flex;gap:8px;width:100%}form input{min-width:0;flex:1}#head:empty{d
 .pan{animation:pan 16s cubic-bezier(.65,0,.35,1) infinite}@keyframes pan{0%,20%{transform:translateX(0)}32%,55%{transform:translateX(-330px)}67%,86%{transform:translateX(-640px)}98%,100%{transform:translateX(0)}}
 
 .work{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:36px;align-items:start;padding-block:32px 72px}
-.title{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between;margin-bottom:24px}.title h1{font-size:38px;letter-spacing:-.01em;overflow-wrap:anywhere}.title p{margin-top:6px}
+.band{position:relative;overflow:hidden;background:linear-gradient(110deg,#0b2a37,#134b5f 60%,#2f7287);color:#fff}.band:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#07202bd9 5%,#07202b59 55%,#07202b1a),linear-gradient(0deg,#07202bb3,transparent 60%)}
+.band img{position:absolute;inset:-24px;width:calc(100% + 48px);height:calc(100% + 48px);object-fit:cover;object-position:50% 38%;filter:blur(2px) saturate(1.15);animation:in .8s}.band .wrap{position:relative;z-index:1;min-height:250px;display:flex;flex-wrap:wrap;gap:20px;align-items:end;justify-content:space-between;padding-block:56px 28px}
+.band h1{font-size:clamp(34px,4.6vw,64px);letter-spacing:-.015em;overflow-wrap:anywhere}.band p{margin-top:10px;font-size:17px;color:#dcebf0}.band .tabs{background:#04141cb3}.band .tabs button{color:#dcebf0}.band .tabs button:hover{background:#ffffff1f}.band .tabs button[aria-pressed=true]{background:#fff;color:#0f2530}
+#made .sec{margin-top:0}#now:not([hidden])+#made .sec{margin-top:34px}.shelf{display:grid;grid-auto-flow:column;grid-auto-columns:min(400px,82%);gap:18px;overflow-x:auto;scroll-snap-type:x proximity;padding:4px 4px 14px;margin:0 -4px}
+.made{display:block;position:relative;padding:0;border:0;border-radius:16px;overflow:hidden;scroll-snap-align:start;text-align:left;color:#fff;background:#07202b;box-shadow:var(--shade)}.made .shot{width:100%}.made:after{content:"";position:absolute;inset:40% 0 0;background:linear-gradient(transparent,#04141ce0)}.made b{position:absolute;z-index:1;left:18px;bottom:15px;font:600 21px/1.2 var(--head)}.made .len{z-index:1;right:14px;bottom:14px}
+.made .disc{position:absolute;z-index:1;left:50%;top:50%;width:58px;height:58px;margin:-29px;border-radius:50%;display:grid;place-items:center;background:var(--sun);color:var(--onsun);transition:transform .2s}.made .disc svg{width:26px;height:26px;margin-left:3px}.made:hover .disc{transform:scale(1.12)}.shot img{transition:transform .5s}.made:hover img,.clip label:hover img{transform:scale(1.045)}
 .tabs{display:flex;gap:4px;background:var(--sunk);padding:4px;border-radius:12px}.tabs button{border:0;background:none;min-height:32px;padding:4px 12px;font-size:14px;color:var(--dim)}.tabs button[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:var(--shade)}.tabs span{font-weight:400;font-variant-numeric:tabular-nums}
 .sec{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:34px 0 12px;min-height:32px}.sec h2{font-size:20px}.sec h2 span{font:14px var(--text);color:var(--dim);margin-left:6px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(264px,1fr));gap:18px}
@@ -59,14 +64,14 @@ dialog video{width:100%;aspect-ratio:16/9;background:#000;display:block}.about{p
 .hero{grid-template-columns:minmax(0,1fr);gap:28px;padding-block:32px 48px;min-height:0}.ball{order:-1;max-width:260px}
 .work{grid-template-columns:minmax(0,1fr);padding-block:24px 130px}
 .ask{position:fixed;inset:auto 0 0;z-index:6;border-radius:18px 18px 0 0;padding:14px 18px 16px;gap:12px;box-shadow:0 -8px 40px #0f253040;max-height:85vh;overflow:auto}.ask.idle{display:none}.ask h2,.ask>small{display:none}.ask:not(.full) .more{display:none}#more{display:inline-flex}}
-@media(max-width:620px){.hero form{flex-wrap:wrap}.hero form input{flex:1 0 100%}.hero form button{flex:1}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.info{padding:10px 11px}.info b{font-size:17px}.clip .acts{padding:0 8px 9px}.clip .acts button:not(.icon){flex:1}.clip .acts button:nth-child(2):not(.icon){order:1;flex-basis:100%}.job{grid-template-columns:minmax(0,1fr)}.job .shot{aspect-ratio:16/7}.line{flex-wrap:wrap}.title h1{font-size:30px}.tabs{width:100%}.tabs button{flex:1;padding-inline:6px}.about{padding:14px 16px 18px}}
+@media(max-width:620px){.hero form{flex-wrap:wrap}.hero form #pick{flex:1 0 100%}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.info{padding:10px 11px}.info b{font-size:17px}.clip .acts{padding:0 8px 9px}.clip .acts button:not(.icon){flex:1}.clip .acts button:nth-child(2):not(.icon){order:1;flex-basis:100%}.job{grid-template-columns:minmax(0,1fr)}.job .shot{aspect-ratio:16/7}.line{flex-wrap:wrap}.band .wrap{min-height:200px;padding-block:40px 18px}#head button{padding-inline:11px}#head #openb{display:none}.tabs{width:100%}.tabs button{flex:1;padding-inline:6px}.about{padding:14px 16px 18px}}
 @media(prefers-reduced-motion:reduce){*,:before,:after{animation:none!important;transition:none!important}}
 </style></head><body>
 <header class="top"><div class="wrap"><div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#134b5f"/><path d="M9 14v-4h5M18 10h5v4M23 18v4h-5M14 22H9v-4" fill="none" stroke="#ffb92e" stroke-width="2.6"/></svg>reframe360</div><div id="head"></div></div></header>
 
-<main class="wrap"><section class="hero" id="hero" hidden><div><h1>Film everything. Let Claude point the camera.</h1>
+<main><section class="hero wrap" id="hero" hidden><div><h1>Film everything. Let Claude point the camera.</h1>
 <p class="lead">Claude listens to what you say, looks all the way around your 360 clip, and turns it into a normal video that looks at the right thing.</p>
-<div id="slot"><form id="open"><input type="text" id="folder" aria-label="Folder with your 360 videos and photos" placeholder="Paste the folder with your 360 clips" spellcheck="false" autocomplete="off"><button class="go" id="openb">Open folder</button></form></div><p class="alert" id="err" role="alert" hidden></p>
+<div id="slot"><form id="open"><input type="text" id="folder" aria-label="Folder with your 360 videos and photos" placeholder="Or paste the folder here" spellcheck="false" autocomplete="off"><button id="openb">Open</button><button type="button" class="go" id="pick"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 5.5h5l2 2h8v8h-15z"/></svg>Choose folder</button></form></div><p class="alert" id="err" role="alert" hidden></p>
 <p class="fine dim">Works with Insta360 videos (.insv) and photos (.insp). Your originals are never changed.</p></div>
 <svg class="ball" viewBox="0 0 400 400" aria-hidden="true"><defs><clipPath id="c"><circle cx="200" cy="200" r="190"/></clipPath><linearGradient id="s" x2="0" y2="1"><stop stop-color="#134b5f"/><stop offset=".55" stop-color="#4f9bb0"/><stop offset="1" stop-color="#f7d9a0"/></linearGradient><radialGradient id="g"><stop offset=".72" stop-color="#06202b" stop-opacity="0"/><stop offset="1" stop-color="#06202b" stop-opacity=".6"/></radialGradient></defs>
 <g clip-path="url(#c)"><path fill="url(#s)" d="M0 0h400v250H0z"/><g class="pan"><circle cx="700" cy="150" r="34" fill="#ffe3a1"/><path fill="#2f7287" d="M-60 250l90-70 70 40 110-90 100 80 90-50 100 70 80-60 120 70 90-80 100 70 110-60 100 80v20z"/>
@@ -75,9 +80,11 @@ dialog video{width:100%;aspect-ratio:16/9;background:#000;display:block}.about{p
 <g fill="none" stroke="#fff" stroke-opacity=".28"><ellipse cx="200" cy="200" rx="65" ry="190"/><ellipse cx="200" cy="200" rx="135" ry="190"/><path d="M10 200h380M36 105q164 34 328 0M36 295q164-34 328 0"/></g><circle cx="200" cy="200" r="190" fill="url(#g)"/></g>
 <path d="M100 172v-29h34M266 143h34v29M300 228v29h-34M134 257h-34v-29" fill="none" stroke="#ffb92e" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg></section>
 
-<div class="work" id="work" hidden><div><div class="title"><div><h1 id="name"></h1><p class="dim" id="msg"></p></div>
-<div class="tabs" id="tabs" role="group" aria-label="Show"><button data-f="all">All <span></span></button><button data-f="todo">To do <span></span></button><button data-f="done">Reframed <span></span></button></div></div>
+<section class="band" id="band" hidden><img id="cover" alt="" hidden><div class="wrap"><div><h1 id="name"></h1><p id="msg"></p></div>
+<div class="tabs" id="tabs" role="group" aria-label="Show"><button data-f="all">All <span></span></button><button data-f="todo">To do <span></span></button><button data-f="done">Reframed <span></span></button></div></div></section>
+<div class="work wrap" id="work" hidden><div>
 <section id="now" hidden><div class="sec" style="margin-top:0"><h2><b id="what" style="font-weight:inherit"></b><span id="left"></span></h2><button class="plain" id="tidy">Hide results</button></div><div class="jobs" id="jobs"></div></section>
+<section id="made" hidden><div class="sec"><h2>Your videos<span id="many"></span></h2></div><div class="shelf" id="shelf"></div></section>
 <div id="list"></div><div class="none" id="none" hidden><h2></h2><p class="dim"></p></div></div>
 <aside class="ask idle" id="ask" aria-label="Reframe with Claude"><h2>Reframe with Claude</h2><div class="line"><p id="count"></p><span class="acts"><button class="plain" id="more" aria-expanded="false" aria-controls="opts">Notes</button><button class="plain" id="clear" hidden>Clear</button></span></div>
 <div class="more" id="opts"><label><span>Notes for Claude <small>(optional)</small></span><textarea id="notes" placeholder="Show the castle when I talk about it. Keep me on the left for titles."></textarea></label>
@@ -87,7 +94,7 @@ dialog video{width:100%;aspect-ratio:16/9;background:#000;display:block}.about{p
 <dialog id="show" aria-labelledby="stitle"><video id="vid" controls playsinline></video><div class="about"><div class="line"><div><h2 id="stitle"></h2><p class="dim" id="sfile" style="overflow-wrap:anywhere"></p></div><button class="icon" id="close" aria-label="Close preview"><svg class="i" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>
 <p class="sum" id="ssum"></p><div class="bar"><div class="tabs" id="vers" role="group" aria-label="Version"></div><div class="acts" id="sacts"></div></div></div></dialog><p class="sr" role="status" id="live"></p>
 <script>
-const K="__TOKEN__",$=i=>document.getElementById(i),sel=new Set,cards=new Map,rows=new Map,pics=new Map,hide=new Set,halt=new Set,want=new Set;
+const shelf=new Map,K="__TOKEN__",$=i=>document.getElementById(i),sel=new Set,cards=new Map,rows=new Map,pics=new Map,hide=new Set,halt=new Set,want=new Set;
 let S={folder:"",clips:[],jobs:{}},last="",paths="",filter="all",seen={},running=0,lost=false;
 const IC={play:'<path d="M6 4l10 6-10 6z" fill="currentColor"/>',folder:'<path d="M2.5 5.5h5l2 2h8v8h-15z"/>'};
 const api=async(n,b={})=>{let r;try{r=await fetch("/api/"+n,{method:"POST",headers:{"X-Token":K},body:JSON.stringify(b)})}catch(e){throw Error("reframe360 is not running. Open it again, then reload this page.")}
@@ -102,7 +109,10 @@ function fail(e){$("err").textContent=e.message;$("err").hidden=false}
 const io=new IntersectionObserver(es=>{for(const e of es)e.isIntersecting?want.add(e.target):want.delete(e.target);pump()},{rootMargin:"300px"});
 function pump(){while(running<2&&want.size){const c=want.values().next().value,p=c.dataset.path;want.delete(c);io.unobserve(c);running++;
  api("thumb",{path:p}).then(t=>{pics.set(p,t);paint(p)},()=>{const o=cards.get(p);if(o&&!o.photo)o.len.textContent="No preview",o.len.hidden=false}).finally(()=>{running--;pump()})}}
-function paint(p){const t=pics.get(p);if(!t)return;for(const c of [cards.get(p),rows.get(p)])if(c&&!c.img){c.img=el("img");c.img.alt="";c.img.src=t.img;c.shot.prepend(c.img);if(c.len&&!c.photo)c.len.textContent=clock(t.seconds),c.len.hidden=false}}
+function paint(p){const t=pics.get(p);if(!t)return;for(const c of [cards.get(p),rows.get(p),shelf.get(p)])if(c&&!c.img){c.img=el("img");c.img.alt="";c.img.src=t.img;c.shot.prepend(c.img);if(c.len&&!c.photo)c.len.textContent=clock(t.seconds),c.len.hidden=false}cover()}
+function cover(){const c=S.clips,p=c.map(x=>x.exports[x.exports.length-1]).find(x=>pics.has(x))||c.map(x=>x.path).find(x=>pics.has(x));if(p&&($("cover").hidden||/mp4$/.test(p)&&$("cover").dataset.p!==p)){$("cover").dataset.p=p;$("cover").src=pics.get(p).img;$("cover").hidden=false}}
+function films(){const v=S.clips.filter(c=>c.exports.length).map(c=>[c,c.exports[c.exports.length-1]]).reverse(),key=v.map(x=>x[1]).join("|");$("made").hidden=!v.length||filter!=="all";put($("many"),String(v.length));if(key===$("shelf").key)return;$("shelf").key=key;for(const o of shelf.values())io.unobserve(o.a),want.delete(o.a);shelf.clear();
+ $("shelf").replaceChildren(...v.map(([c,out])=>{const w=when(c.name),shot=el("div","shot"),len=el("span","tag len"),disc=el("span","disc"),a=btn("",()=>play(c.path,out,out===S.jobs[c.path]?.out&&S.jobs[c.path].summary),"made");disc.innerHTML=`<svg class="i" viewBox="0 0 20 20" aria-hidden="true">${IC.play}</svg>`;len.hidden=true;a.setAttribute("aria-label","Watch "+w.both);a.append(shot,disc,el("b","",w.both),len);a.dataset.path=out;shelf.set(out,{a,shot,len});pics.has(out)?paint(out):io.observe(a);return a}))}
 
 function state(j){const l=j.log.map(x=>x.slice(9)),t=l[l.length-1]||"";
  if(halt.has(j.path)&&busy(j))return{tag:"Stopping",say:"Stopping…",step:-1};
@@ -145,17 +155,18 @@ function count(){const k=sel.size;for(const[p,o]of cards)o.a.classList.toggle("o
 function grid(){const days=new Map,at=c=>c.name.replace(/^[A-Z]+_/,"");for(const c of [...S.clips].sort((a,b)=>at(a)<at(b)?-1:1)){const o=cards.get(c.path)||card(c);days.has(o.day)?days.get(o.day).push(c.path):days.set(o.day,[c.path])}
  $("list").replaceChildren(...[...days].map(([d,ps])=>{const all=btn("Select all",()=>{const v=ps.filter(p=>!cards.get(p).a.hidden&&!cards.get(p).busy),on=v.some(p=>!sel.has(p));v.forEach(p=>{on?sel.add(p):sel.delete(p);cards.get(p).k.checked=on});count()},"plain");all.setAttribute("aria-label","Select all from "+d);
   const s=el("section","",el("div","sec",el("h2","",d,el("span","",n(ps.length,"clip"))),all),el("div","grid",...ps.map(p=>cards.get(p).a)));s.paths=ps;return s}))}
-function draw(){const c=S.clips,done=c.filter(x=>x.exports.length).length,has=!!S.folder;$("hero").hidden=has;$("work").hidden=!has;const slot=has?$("head"):$("slot");if($("open").parentNode!==slot){slot.append($("open"));has?$("work").before($("err")):$("slot").after($("err"));$("openb").className=has?"":"go"}
- const key=c.map(x=>x.path).join("|");if(key!==paths){paths=key;const keep=new Set(c.map(x=>x.path));for(const p of [...cards.keys()])if(!keep.has(p)){io.unobserve(cards.get(p).a);want.delete(cards.get(p).a);cards.delete(p);sel.delete(p)}grid()}
+function draw(){const c=S.clips,done=c.filter(x=>x.exports.length).length,has=!!S.folder;$("hero").hidden=has;$("work").hidden=$("band").hidden=!has;const slot=has?$("head"):$("slot");if($("open").parentNode!==slot){slot.append($("open"));has?$("now").before($("err")):$("slot").after($("err"))}
+ const key=c.map(x=>x.path).join("|");if(key!==paths){paths=key;$("cover").hidden=true;const keep=new Set(c.map(x=>x.path));for(const p of [...cards.keys()])if(!keep.has(p)){io.unobserve(cards.get(p).a);want.delete(cards.get(p).a);cards.delete(p);sel.delete(p)}grid()}
  c.forEach(update);const hid=o=>filter==="todo"?!o.todo:filter==="done"&&o.todo;let shown=0;for(const s of $("list").children){const v=s.paths.filter(p=>{const o=cards.get(p);return!(o.a.hidden=hid(o))}).length;s.hidden=!v;shown+=v;put(s.querySelector("h2 span"),n(v,"clip"))}
  c.forEach(x=>paint(x.path));const ph=c.filter(x=>/\.insp$/i.test(x.path)).length,f=S.folder.replace(/[\\/]+$/,"");put($("name"),f.split(/[\\/]/).filter(x=>x&&!/^\w:$/.test(x)).slice(-2).join(" / ")||f);put($("msg"),[c.length-ph&&n(c.length-ph,"video"),ph&&n(ph,"photo")].filter(Boolean).join(" and ")||"Nothing to show yet");
  $("tabs").hidden=!c.length;for(const b of $("tabs").children){b.setAttribute("aria-pressed",b.dataset.f===filter);put(b.lastElementChild,String({all:c.length,todo:c.length-done,done}[b.dataset.f]))}
  $("none").hidden=!has||!!shown;put($("none").children[0],!c.length?"No 360 clips in this folder":filter==="done"?"Nothing reframed yet":"Everything here is reframed");put($("none").children[1],!c.length?"reframe360 looks for .insv videos and .insp photos directly inside the folder you open.":filter==="done"?"Select a clip and press Reframe. The finished video shows up here.":"Switch to All to make another version of a clip.");
- $("ask").hidden=!c.length;jobs();count()}
+ $("ask").hidden=!c.length;films();jobs();count()}
 async function load(folder){let s;try{s=await api("state",folder!=null?{folder}:{})}catch(e){if(folder!=null||!S.folder||/reframe360/.test(e.message)){fail(e);lost=folder==null}if(!S.folder)draw();return}
  if(folder!=null||lost){$("err").hidden=true;lost=false}const sig=JSON.stringify(s);if(sig===last)return;last=sig;S=s;if(document.activeElement!==$("folder")||folder!=null)$("folder").value=s.folder;draw()}
 
 $("open").onsubmit=e=>{e.preventDefault();last="";load($("folder").value)};
+$("pick").onclick=async()=>{$("pick").disabled=true;try{const r=await api("pick");if(r.folder){last="";await load(r.folder)}}catch(e){fail(e)}$("pick").disabled=false};
 $("tabs").onclick=e=>{const b=e.target.closest("button");if(b){filter=b.dataset.f;draw()}};
 $("tidy").onclick=()=>{for(const p in S.jobs)if(!busy(S.jobs[p]))hide.add(p);draw()};
 $("clear").onclick=()=>{sel.clear();draw()};$("more").onclick=()=>$("more").setAttribute("aria-expanded",$("ask").classList.toggle("full"));

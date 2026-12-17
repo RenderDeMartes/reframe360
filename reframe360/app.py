@@ -3,11 +3,11 @@ import base64, hashlib, io, json, os, queue, secrets, tempfile, threading, time,
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from . import auto, plan as P, render as R
-from .clip import Clip
+from .clip import Clip, run
 
 PAGE = (Path(__file__).parent / "app.html")
 STATE = Path(os.environ.get("APPDATA", Path.home())) / "reframe360.json"
-THUMBS = Path(tempfile.gettempdir()) / "reframe360-thumbs"; drawing = threading.Lock()
+THUMBS = Path(tempfile.gettempdir()) / "reframe360-thumbs"; drawing, asking = threading.Lock(), threading.Lock()
 jobs, order, q, stops = {}, [], queue.Queue(), {}
 TOKEN = secrets.token_urlsafe(24)
 
@@ -24,14 +24,28 @@ def listing(folder):
     return out
 
 def thumb(path):
-    """Small level picture of a clip and its length, kept in the temp folder."""
+    """Small picture of a clip or finished video and its length, kept in the temp folder."""
     p = Path(path); st = p.stat(); f = THUMBS / (hashlib.sha1(f"{p}|{st.st_size}|{st.st_mtime_ns}".encode()).hexdigest() + ".json")
     if f.is_file(): return json.loads(f.read_text())
     from . import look
     with drawing:
-        c = Clip(p); b = io.BytesIO(); look.view(c, c.duration / 4, 0, 0, 85, aim="me", w=480, h=270).save(b, "JPEG", quality=82)
-    d = {"img": "data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode(), "seconds": round(c.duration)}
+        if p.suffix == ".mp4":
+            secs = float(run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(p)]))
+            pic = run(["ffmpeg", "-v", "error", "-ss", f"{secs / 4:.2f}", "-i", str(p), "-frames:v", "1", "-vf", "scale=800:-2", "-q:v", "4", "-f", "mjpeg", "-"])
+        else:
+            c = Clip(p); secs = c.duration; b = io.BytesIO(); look.view(c, secs / 4, 0, 0, 85, aim="me", w=480, h=270).save(b, "JPEG", quality=82); pic = b.getvalue()
+    d = {"img": "data:image/jpeg;base64," + base64.b64encode(pic).decode(), "seconds": round(secs)}
     THUMBS.mkdir(exist_ok=True); f.write_text(json.dumps(d)); return d
+
+def pick(start):
+    """The Windows folder chooser."""
+    import tkinter; from tkinter import filedialog
+    if not asking.acquire(blocking=False): return ""
+    try:
+        w = tkinter.Tk(); w.withdraw(); w.attributes("-topmost", True)
+        try: return os.path.normpath(p) if (p := filedialog.askdirectory(parent=w, initialdir=start or None, mustexist=True, title="Folder with your 360 clips")) else ""
+        finally: w.destroy()
+    finally: asking.release()
 
 def worker():
     while True:
@@ -93,6 +107,7 @@ class H(BaseHTTPRequestHandler):
             jobs[p] = {"state": "queued", "log": [], "progress": 0, "summary": "", "out": "", "kind": a.get("kind", "edit"), "notes": a.get("notes", ""), "language": a.get("language", "")}
             q.put((p, a.get("kind", "edit"), a.get("notes", ""), a.get("language", ""))); n += 1
         return {"queued": n}
+    def api_pick(self, a): return {"folder": pick(settings().get("folder"))}
     def api_thumb(self, a): return thumb(a["path"])
     def api_stop(self, a):
         j = jobs.get(a["path"])
