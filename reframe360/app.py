@@ -1,5 +1,5 @@
 """Small local window (in the browser): pick clips, let Claude reframe them, watch the result."""
-import json, os, queue, secrets, threading, time, webbrowser
+import base64, hashlib, io, json, os, queue, secrets, tempfile, threading, time, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from . import auto, plan as P, render as R
@@ -7,6 +7,7 @@ from .clip import Clip
 
 PAGE = (Path(__file__).parent / "app.html")
 STATE = Path(os.environ.get("APPDATA", Path.home())) / "reframe360.json"
+THUMBS = Path(tempfile.gettempdir()) / "reframe360-thumbs"; drawing = threading.Lock()
 jobs, order, q, stops = {}, [], queue.Queue(), {}
 TOKEN = secrets.token_urlsafe(24)
 
@@ -16,11 +17,21 @@ def settings():
 
 def listing(folder):
     out = []
-    for p in sorted(x for x in Path(folder).iterdir() if x.suffix.lower() in (".insv", ".insp")):
+    for p in sorted(x for x in Path(folder).iterdir() if x.suffix.lower() in (".insv", ".insp") and not x.name.startswith("._")):
         o = p.parent / "reframe360"
         out.append({"path": str(p), "name": p.stem, "mb": round(p.stat().st_size / 1e6), "plan": (o / p.stem / "plan.json").is_file(),
                     "exports": [str(x) for x in sorted([*o.glob(p.stem + ".mp4"), *o.glob(p.stem + "_v*.mp4")], key=lambda x: x.stat().st_mtime) if ".part" not in x.name]})
     return out
+
+def thumb(path):
+    """Small level picture of a clip and its length, kept in the temp folder."""
+    p = Path(path); st = p.stat(); f = THUMBS / (hashlib.sha1(f"{p}|{st.st_size}|{st.st_mtime_ns}".encode()).hexdigest() + ".json")
+    if f.is_file(): return json.loads(f.read_text())
+    from . import look
+    with drawing:
+        c = Clip(p); b = io.BytesIO(); look.view(c, c.duration / 4, 0, 0, 85, aim="me", w=480, h=270).save(b, "JPEG", quality=82)
+    d = {"img": "data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode(), "seconds": round(c.duration)}
+    THUMBS.mkdir(exist_ok=True); f.write_text(json.dumps(d)); return d
 
 def worker():
     while True:
@@ -79,9 +90,10 @@ class H(BaseHTTPRequestHandler):
         n = 0
         for p in a["paths"]:
             if jobs.get(p, {}).get("state") in ("queued", "working") or not Path(p).is_file(): continue
-            jobs[p] = {"state": "queued", "log": [], "progress": 0, "summary": "", "out": ""}
+            jobs[p] = {"state": "queued", "log": [], "progress": 0, "summary": "", "out": "", "kind": a.get("kind", "edit"), "notes": a.get("notes", ""), "language": a.get("language", "")}
             q.put((p, a.get("kind", "edit"), a.get("notes", ""), a.get("language", ""))); n += 1
         return {"queued": n}
+    def api_thumb(self, a): return thumb(a["path"])
     def api_stop(self, a):
         j = jobs.get(a["path"])
         if j and j["state"] == "queued": j["state"] = "stopped"

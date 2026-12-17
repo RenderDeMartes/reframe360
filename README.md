@@ -14,8 +14,8 @@ Reads Insta360 `.insv` files directly. You do not need to export anything first.
 
 Build `reframe360.exe` once with `powershell -ExecutionPolicy Bypass -File build.ps1` (needs Python 3.10 or newer), then double-click it.
 
-1. Paste the folder that has your `.insv` files.
-2. Tick the clips, add notes if you want ("show the castle when I mention it"), and press **Reframe with Claude**.
+1. Paste the folder that has your `.insv` videos or `.insp` photos.
+2. Click the clips you want, add notes if you want ("show the castle when I mention it"), and press **Reframe with Claude**.
 3. The result lands in a `reframe360` folder next to your clips. Originals are never changed.
 
 Keep the `.lrv` files next to the `.insv` files: they make it faster for Claude to look around.
