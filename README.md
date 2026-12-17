@@ -2,7 +2,7 @@
 
 Give Claude your 360 video and get a flat one back. Claude listens to what you say, looks around the whole sphere, decides where the camera should point, and exports a 1080p MP4. If you talk about a building, it finds the building and swings to it. When you go back to talking, it comes back to you.
 
-Reads Insta360 `.insv` files directly. You do not need to export anything first.
+Reads Insta360 `.insv` files directly. You do not need to export anything first. 360 photos (`.insp`) work too: they become a 15-second clip with a moving camera.
 
 ## What you need
 
@@ -25,6 +25,7 @@ Keep the `.lrv` files next to the `.insv` files: they make it faster for Claude 
 ```
 reframe360 auto clip.insv --notes "keep me on the left" --language es
 reframe360 export clip.insv --size 3840x2160 --mbps 80
+reframe360 export clip.insv --codec hevc --fps 30
 ```
 
 ### From a Claude chat

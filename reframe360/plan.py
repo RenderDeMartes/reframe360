@@ -41,7 +41,7 @@ def validate(plan, duration):
     return {"shots": out}
 
 def ease(x):
-    x = np.clip(x, 0, 1); return x * x * x * (x * (6 * x - 15) + 10)
+    x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
 
 def solve(clip, plan):
     """-> world<-view rotations, fov, distance, one per frame."""

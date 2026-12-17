@@ -11,7 +11,7 @@ def load(rec):
     rng = dict(insv.fields(meta[65]))
     a = np.frombuffer(rec[3], dtype=[("t", "<u8"), ("v", "<u2", 6)])
     v = a["v"].astype(float) - 32768
-    e = np.frombuffer(rec[4], dtype=[("t", "<u8"), ("e", "<f8")])
+    e = np.frombuffer(rec.get(4, b""), dtype=[("t", "<u8"), ("e", "<f8")])
     ft = e["t"][e["t"] >= meta[24]] / 1e6
     return a["t"] / 1e6, v[:, :3] * rng[1] / 32768, np.radians(v[:, 3:] * rng[2] / 32768), ft, e["e"][e["t"] >= meta[24]]
 

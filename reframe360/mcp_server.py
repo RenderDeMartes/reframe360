@@ -23,8 +23,8 @@ def build(allow_render=True):
 
     @s.tool()
     def list_clips(folder: str) -> list[str]:
-        """List the 360 videos (.insv) in a folder."""
-        return sorted(str(p) for p in Path(folder).glob("*.insv"))
+        """List the 360 videos (.insv) and photos (.insp, filmed as a 15 s clip) in a folder."""
+        return sorted(str(p) for p in Path(folder).iterdir() if p.suffix.lower() in (".insv", ".insp"))
 
     @s.tool()
     def clip_info(path: str) -> dict:

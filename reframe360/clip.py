@@ -9,6 +9,7 @@ from .lens import Lens
 
 IMU_TO_CAM = Rot.from_matrix([[0, 0, -1], [1, 0, 0], [0, -1, 0]])
 STREAM = (1, 0)    # video stream holding the front / back lens (the .lrv proxy stores front on the left)
+PHOTO_SECONDS = 15.0
 GYRO_LAG = 0.0008  # s; frame timestamps mark the end of the exposure of the middle sensor row
 ROWS = 9           # rolling shutter is corrected at this many heights of the sensor
 NOWIN = {"creationflags": 0x08000000} if sys.platform == "win32" else {}
@@ -30,6 +31,25 @@ class Clip:
         self.name = self.path.stem
         rec = insv.records(str(self.path))
         self.meta = insv.fields(rec[1])
+        self.photo = self.path.suffix.lower() == ".insp"
+        if self.photo: self._open_photo()
+        else: self._open_video()
+        lrv = self.path.with_name(self.name.replace("VID_", "LRV_").replace("_00_", "_01_") + ".lrv")
+        self.lrv = lrv if lrv != self.path and lrv.is_file() else None
+        t, acc, gyr, ft, exp = imu.load(rec)
+        T, Q = imu.attitude(t, acc, gyr, hz=500)
+        n = np.arange(self.frames)
+        if self.photo: ft = np.full(self.frames, dict(self.meta).get(24, 0) / 1e6); exp = np.zeros(self.frames)
+        full = len(ft) >= self.frames
+        self.mid = (ft[n] - exp[n] / 2 if full else ft[0] + n / self.fps) + GYRO_LAG
+        self.readout = dict(self.meta).get(25, 0.0) / 1000 * (not self.photo)   # sensor top to bottom, s
+        self._track = Slerp(T, Q); self._lim = T[0], T[-1]; att = self._raw(self.mid)
+        y0 = yaw_pitch(att[0].apply([0, 0, 1]))[0]
+        self.level = Rot.from_euler("y", -y0, degrees=True)
+        self.att = self.level * att      # world <- camera, yaw 0 = front lens at t=0
+        self.work = self.path.parent / "reframe360" / self.name
+
+    def _open_video(self):
         info = json.loads(run(["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(self.path)]))
         vs = [s for s in info["streams"] if s["codec_type"] == "video"]
         self.audio = any(s["codec_type"] == "audio" for s in info["streams"])
@@ -39,19 +59,15 @@ class Clip:
         self.fps_s = vs[0]["r_frame_rate"]; a, b = self.fps_s.split("/"); self.fps = int(a) / int(b)
         self.frames = int(vs[0]["nb_frames"]); self.duration = self.frames / self.fps
         self.codec = vs[0]["codec_name"]
-        lrv = self.path.with_name(self.name.replace("VID_", "LRV_").replace("_00_", "_01_") + ".lrv")
-        self.lrv = lrv if lrv != self.path and lrv.is_file() else None
-        t, acc, gyr, ft, exp = imu.load(rec)
-        T, Q = imu.attitude(t, acc, gyr, hz=500)
-        n = np.arange(self.frames)
-        full = len(ft) >= self.frames
-        self.mid = (ft[n] - exp[n] / 2 if full else ft[0] + n / self.fps) + GYRO_LAG
-        self.readout = dict(self.meta).get(25, 0.0) / 1000           # sensor top to bottom, s
-        self._track = Slerp(T, Q); self._lim = T[0], T[-1]; att = self._raw(self.mid)
-        y0 = yaw_pitch(att[0].apply([0, 0, 1]))[0]
-        self.level = Rot.from_euler("y", -y0, degrees=True)
-        self.att = self.level * att      # world <- camera, yaw 0 = front lens at t=0
-        self.work = self.path.parent / "reframe360" / self.name
+
+    def _open_photo(self):
+        from PIL import Image
+        Image.MAX_IMAGE_PIXELS = None
+        with Image.open(self.path) as im:
+            if im.width != im.height * 2: raise ValueError(f"{self.name}: expected two square lens images side by side")
+            self._image = np.asarray(im.convert("RGB"))
+        self.size = self._image.shape[0]; self.audio = False; self.codec = "jpeg"
+        self.fps_s, self.fps = "30/1", 30.0; self.duration = PHOTO_SECONDS; self.frames = round(self.duration * self.fps)
 
     def _raw(self, t): return self._track(np.clip(t, *self._lim)) * IMU_TO_CAM.inv()
 
@@ -73,6 +89,11 @@ class Clip:
 
     def grab(self, t, proxy=True):
         """Both lens images (rgb) at time t."""
+        if self.photo:
+            s = self.size; two = self._image[:, :s], self._image[:, s:]
+            if not proxy: return two
+            from PIL import Image
+            return [np.asarray(Image.fromarray(x).resize((832, 832), Image.LANCZOS)) for x in two]
         t = self.frame(t) / self.fps
         if proxy and self.lrv:
             b = run(["ffmpeg", "-v", "error", "-ss", f"{t:.4f}", "-i", str(self.lrv), "-frames:v", "1", "-vf", "scale=1664:832", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"])

@@ -16,7 +16,7 @@ def settings():
 
 def listing(folder):
     out = []
-    for p in sorted(Path(folder).glob("*.insv")):
+    for p in sorted(x for x in Path(folder).iterdir() if x.suffix.lower() in (".insv", ".insp")):
         o = p.parent / "reframe360"
         out.append({"path": str(p), "name": p.stem, "mb": round(p.stat().st_size / 1e6), "plan": (o / p.stem / "plan.json").is_file(),
                     "exports": [str(x) for x in sorted([*o.glob(p.stem + ".mp4"), *o.glob(p.stem + "_v*.mp4")], key=lambda x: x.stat().st_mtime) if ".part" not in x.name]})
