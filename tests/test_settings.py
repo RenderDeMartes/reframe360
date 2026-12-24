@@ -30,9 +30,8 @@ def places(tmp_path, monkeypatch):
     settings._take_over.cache_clear()
 
 
-def test_what_an_older_version_remembered_comes_along(places, monkeypatch):
+def test_what_an_older_version_remembered_comes_along(places):
     new, old = places
-    monkeypatch.setattr(settings, "_packaged", lambda: False)
     settings.write_json(old, {"folder": "clips", "token": "old", "cameras": {"a": 1}})
     settings.write_json(new, {"token": "new"})                                  # Claude's tools were there first
     assert settings.load() == {"folder": "clips", "token": "new", "cameras": {"a": 1}}
@@ -40,11 +39,14 @@ def test_what_an_older_version_remembered_comes_along(places, monkeypatch):
     assert json.loads(new.read_text(encoding="utf-8")) == {"folder": "other", "token": "new", "cameras": {"a": 1}}
 
 
-def test_a_private_copy_from_windows_is_not_believed(places, monkeypatch):
+@pytest.mark.skipif(sys.platform != "win32", reason="only Windows keeps private copies")
+def test_a_private_copy_from_windows_is_not_believed(places):
+    import _winapi
     new, old = places
-    monkeypatch.setattr(settings, "_packaged", lambda: True)
-    settings.write_json(old, {"folder": "long ago"})
-    assert settings.load() == {} and settings.update(token="new") == {"token": "new"} and old.exists()
+    real = new.parent.parent / "Local" / "Packages" / "Claude_1" / "LocalCache" / "Roaming" / old.name
+    settings.write_json(real, {"folder": "long ago"})
+    _winapi.CreateJunction(str(real.parent), str(old.parent))                   # what a program sees that the Claude app started
+    assert old.is_file() and settings.load() == {} and settings.update(token="new") == {"token": "new"} and old.is_file()
 
 
 def test_several_programs_can_use_it_at_once(tmp_path):

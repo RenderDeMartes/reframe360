@@ -47,12 +47,9 @@ def _alone():
                 here(msvcrt.LK_UNLCK)
 
 
-def _packaged():
-    """Does this program see a private copy of AppData? So does everything that was started by an app that came to Windows as a package."""
-    if sys.platform != "win32":
-        return False
-    import ctypes
-    return ctypes.windll.kernel32.GetCurrentPackageFullName(ctypes.byref(ctypes.c_uint32(0)), None) != 15700       # 15700: it does not belong to a package
+def _private(path):
+    """Is this file only the private copy? It looks as if it were in AppData, but where it really is gives it away."""
+    return "LocalCache" in Path(os.path.realpath(path)).parts
 
 
 def _read(path):
@@ -66,7 +63,7 @@ def _read(path):
 @functools.cache
 def _take_over():
     """Brings along what a version up to 1.1.0 remembered. A private copy stays where it is: it may be out of date."""
-    if OLD and OLD.is_file() and not _packaged():
+    if OLD and OLD.is_file() and not _private(OLD):
         with contextlib.suppress(OSError), _alone():
             write_json(FILE, {**_read(OLD), **_read(FILE)})
             OLD.unlink()
