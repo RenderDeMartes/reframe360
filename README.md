@@ -1,8 +1,11 @@
-<img src="reframe360/web/logo.svg" width="72" alt="">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/360-reframer-logo-white.svg">
+  <img src="brand/360-reframer-logo-black.svg" width="380" alt="360 Reframer">
+</picture>
 
-# 360 Reframe
+# Film everything. Point the camera later.
 
-Film everything, point the camera later. 360 Reframe opens the raw files of an Insta360 camera, stitches both lenses without a visible join, and turns them into normal video: you choose where to look, or the app follows people, edits the clip on its own, or lets Claude do it.
+A 360 camera keeps the whole scene. 360 Reframer turns it into the shot you wish you had framed. It opens the raw files of an Insta360 camera, stitches both lenses without a visible join, and makes normal video out of them: you choose where to look, or the app follows people, edits the clip on its own, or lets Claude do it.
 
 It runs on your own computer. Your original files are never changed.
 
@@ -18,7 +21,7 @@ It runs on your own computer. Your original files are never changed.
 
 ## Install
 
-Run `360-Reframe-1.0.0-setup.exe`. It needs no administrator rights and brings everything along.
+Run `360-Reframer-1.0.0-setup.exe`. It needs no administrator rights and brings everything along.
 
 Windows may warn about an unknown publisher, because the installer is not signed. Choose **More info**, then **Run anyway**.
 
@@ -37,10 +40,10 @@ The first time the app writes down what is said in a clip, it fetches a speech m
 
 **In the app.** The tab *Claude* in the studio uses [Claude Code](https://claude.com/claude-code) on your computer, with your own Claude plan.
 
-**From any Claude conversation.** Press **Connect Claude** in the app, then **Connect**. From then on Claude Code knows 360 Reframe, in a terminal and in the Code tab of the Claude app. The same window shows what to copy for other programs. By hand it is one line:
+**From any Claude conversation.** Press **Connect Claude** in the app, then **Connect**. From then on Claude Code knows 360 Reframer, in a terminal and in the Code tab of the Claude app. The same window shows what to copy for other programs. By hand it is one line:
 
 ```
-claude mcp add --scope user reframe360 -- "C:\...\360 Reframe\reframe360.exe" mcp
+claude mcp add --scope user reframe360 -- "C:\...\360 Reframer\reframe360.exe" mcp
 ```
 
 Then ask: "Open the clip where we walk along the lake, follow the person in the red jacket and make a vertical video." If the app is open, you can watch the edit change.
@@ -103,7 +106,7 @@ venv\Scripts\python -m reframe360
 venv\Scripts\python -m pytest
 ```
 
-`powershell -ExecutionPolicy Bypass -File build.ps1` runs the tests and builds the program and the installer into `dist` (the installer needs [Inno Setup 6](https://jrsoftware.org/isinfo.php)). You need Python 3.12 or newer, and [FFmpeg](https://ffmpeg.org) on the PATH (`winget install Gyan.FFmpeg`); the build takes FFmpeg along.
+`powershell -ExecutionPolicy Bypass -File build.ps1` runs the tests and builds the program and the installer into `dist` (the installer needs [Inno Setup](https://jrsoftware.org/isinfo.php) 6.7 or newer). You need Python 3.12 or newer, and [FFmpeg](https://ffmpeg.org) on the PATH (`winget install Gyan.FFmpeg`); the build takes FFmpeg along.
 
 The tests film a painted ball with a made-up camera, so the join can be checked against a world that is known exactly.
 
@@ -118,5 +121,6 @@ The tests film a painted ball with a made-up camera, so the join can be checked 
 | `studio.py`, `server.py`, `jobs.py`, `library.py`, `web/` | The app: actions, web server, background work, clips, page |
 | `mcp_server.py`, `guide.py`, `claude.py`, `talk.py` | Claude: tools, instructions, the Claude tab, talking to the running app |
 | `packaging/`, `build.ps1` | Program folder and installer |
+| `brand/` | The logo for light and dark pages |
 
-MIT licence. The installer contains other programs and models, listed in [THIRD-PARTY.md](THIRD-PARTY.md). Not affiliated with Insta360 or Anthropic.
+MIT licence. The installer contains other programs, models and typefaces, listed in [THIRD-PARTY.md](THIRD-PARTY.md). Not affiliated with Insta360 or Anthropic.

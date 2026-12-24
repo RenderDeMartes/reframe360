@@ -30,7 +30,7 @@ def test_a_locked_card_does_not_stop_anybody(tmp_path, monkeypatch):
     C._home.cache_clear()
     home = C.home_of(tmp_path / "a.insv")
     C._home.cache_clear()
-    assert home.name == "reframe360" and "360 Reframe" in home.parts and tmp_path not in home.parents
+    assert home.name == "reframe360" and "360 Reframer" in home.parts and tmp_path not in home.parents
 
 
 def test_what_is_no_clip_is_refused(tmp_path):

@@ -13,6 +13,8 @@ from PIL import Image, ImageDraw, ImageFont
 from . import media, plan as P, stitch
 from .clip import yaw_pitch
 
+MONO = Path(__file__).parent / "web" / "red-hat-mono-latin-600-normal.woff2"
+CAMERA, SUBJECT = "#6db8ff", "#f57ccb"                   # --sky and --follow of the page: these colours mean the same everywhere
 _painter = ThreadPoolExecutor(1, thread_name_prefix="painter")
 _stage = {}
 _here = threading.local()
@@ -88,7 +90,7 @@ def read_cube(path):
         elif p[0] == "DOMAIN_MAX":
             high = np.array(p[1:4], float)
         elif p[0] == "LUT_1D_SIZE":
-            raise ValueError("only 3D .cube files work here")
+            raise ValueError(f"{Path(path).name} is a 1D look. Only 3D .cube files work here.")
         elif len(p) == 3:
             try:
                 rows.append([float(x) for x in p])
@@ -102,8 +104,9 @@ def read_cube(path):
 
 
 # --- drawing ---
-def font(s):
-    for name in ("segoeui.ttf", "arial.ttf"):
+def font(s, plain=True):
+    """The typeface of the app for figures and names. plain=False: other alphabets than ours, which it does not have."""
+    for name in (*[str(MONO)] * plain, "segoeui.ttf", "arial.ttf"):
         try:
             return ImageFont.truetype(name, s)
         except OSError:
@@ -112,7 +115,7 @@ def font(s):
 
 
 def label(d, xy, s, size=20, fill="white"):
-    d.text(xy, s, font=font(size), fill=fill, stroke_width=3, stroke_fill="black")
+    d.text(xy, s, font=font(size, max(s, default=" ") < "\u0100"), fill=fill, stroke_width=3, stroke_fill="black")
 
 
 def panorama(clip, t, w=1600, grid=True, marks=()):
@@ -131,7 +134,7 @@ def panorama(clip, t, w=1600, grid=True, marks=()):
         d.line([(0, y), (w, y)], fill=(255, 255, 255, 70 if p else 160))
         label(d, (3, y + 2), str(p), 18)
     a, b = yaw_pitch(clip.cam_track(0, 0)[f])
-    for yaw, pitch, text, colour in [(a, b, "ME 0/0", "#ff6060"), *((*m, "#60d0ff") for m in marks)]:
+    for yaw, pitch, text, colour in [(a, b, "ME 0/0", CAMERA), *((*m, SUBJECT) for m in marks)]:
         x, y = ((yaw + 180) % 360) / 360 * w, (90 - pitch) / 180 * h
         d.ellipse([x - 9, y - 9, x + 9, y + 9], outline=colour, width=4)
         label(d, (x + 12, y - 12), text, 18, colour)

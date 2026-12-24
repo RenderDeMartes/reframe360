@@ -11,7 +11,7 @@ from . import library
 from .studio import Studio
 
 WEB = Path(__file__).parent / "web"
-TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".html": "text/html; charset=utf-8", ".glsl": "text/plain; charset=utf-8", ".svg": "image/svg+xml"}
+TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".html": "text/html; charset=utf-8", ".glsl": "text/plain; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2"}
 CHUNK = 4_000_000
 
 

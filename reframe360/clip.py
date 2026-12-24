@@ -9,7 +9,7 @@ import numpy as np
 from scipy.ndimage import gaussian_filter1d
 from scipy.spatial.transform import Rotation as Rot, Slerp
 
-from . import ff, imu, insv, media
+from . import NAME, ff, imu, insv, media
 from .lens import Lens, camera_id, camera_model, first_fields
 
 IMU_TO_CAM = Rot.from_matrix([[0, 0, -1], [1, 0, 0], [0, -1, 0]])
@@ -50,7 +50,7 @@ def _home(folder):
             return here
     except OSError:
         name = f"{folder.name or folder.drive.strip(':') or 'clips'} {hashlib.sha1(str(folder).lower().encode()).hexdigest()[:6]}"
-        return Path.home() / "Videos" / "360 Reframe" / name / WORK
+        return Path.home() / "Videos" / NAME / name / WORK
 
 
 def is_flat_360(path):
@@ -97,10 +97,10 @@ class Clip:
         vs, self.audio = info["videos"], info["sound"]
         if self.flat:
             if not vs or vs[0]["width"] != 2 * vs[0]["height"]:
-                raise ValueError(f"{self.name} is not a 360 panorama (a 2:1 picture)")
+                raise ValueError(f"{self.name} is not a 360 video. Those are twice as wide as they are high.")
             self.size = vs[0]["width"], vs[0]["height"]
         elif len(vs) != 2 or vs[0]["width"] != vs[0]["height"]:
-            raise ValueError(f"{self.name}: expected a 360 .insv with two square lens streams")
+            raise ValueError(f"{self.name} does not hold the pictures of both lenses, so it cannot be opened as a 360 clip.")
         else:
             self.size = vs[0]["width"]
         self.fps, self.fps_s = float(vs[0]["rate"]), str(vs[0]["rate"])
@@ -113,7 +113,7 @@ class Clip:
         Image.MAX_IMAGE_PIXELS = None
         with Image.open(self.path) as im:
             if im.width != im.height * 2:
-                raise ValueError(f"{self.name}: expected {'a 2:1 panorama' if self.flat else 'two square lens pictures side by side'}")
+                raise ValueError(f"{self.name} is not a 360 photo. " + ("Those are twice as wide as they are high." if self.flat else "It does not hold the pictures of both lenses."))
             self.size = im.size if self.flat else im.height
         self.audio, self.codec, self.limited = False, "jpeg", False
         self.fps_s, self.fps = "30/1", 30.0
@@ -213,7 +213,7 @@ class Clip:
                 if progress and line.startswith("frame="):
                     progress(min(int(line[6:]) / self.frames, 1.0))
             if p.wait():
-                raise RuntimeError("could not make the preview video: " + p.stderr.read()[-400:])
+                raise RuntimeError("the preview could not be written. Is there enough room on the disk? " + p.stderr.read()[-400:])
         finally:
             if p.poll() is None:
                 p.kill()

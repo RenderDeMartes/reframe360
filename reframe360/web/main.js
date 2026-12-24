@@ -11,7 +11,7 @@ class App {
     this.root.append(this.bar);
     on("job", ({ job }) => { job.gone ? this.jobs.delete(job.id) : this.jobs.set(job.id, job); this.working(job); });
     on("show", ({ path, t, note }) => { if (this.page?.path === path) this.page.seek(t ?? this.page.t); else { this.at = t; this.go(path); } if (note) say(note); });
-    on("link", ok => { if (!ok) { this.offline ||= setTimeout(() => { this.gone ||= document.body.appendChild(el("div.off", { role: "alert" }, "360 Reframe is not running any more. Start it again and this window goes on.")); }, 1500); } else { clearTimeout(this.offline); this.offline = null; if (this.gone) location.reload(); this.catchUp(); } });
+    on("link", ok => { if (!ok) { this.offline ||= setTimeout(() => { this.gone ||= document.body.appendChild(el("div.off", { role: "alert" }, "360 Reframer is not running any more. Start it again and this window goes on.")); }, 1500); } else { clearTimeout(this.offline); this.offline = null; if (this.gone) location.reload(); this.catchUp(); } });
     addEventListener("hashchange", () => this.route());
     addEventListener("dragover", e => e.preventDefault()); addEventListener("drop", e => e.preventDefault());
     listen(); this.route();
@@ -29,9 +29,9 @@ class App {
   }
   async folder(path) { const l = new Library(this); await l.load(path); this.lib = l; this.show(l, "library"); this.home(); document.querySelectorAll(".toast.bad").forEach(x => x.remove()); }
   show(page, name) { this.page?.close(); this.page?.root.remove(); this.page = page; this.name = name; this.root.append(page.root); document.querySelectorAll("dialog, .menu").forEach(x => x.remove()); }
-  home() { this.top([], [], [button("Connect Claude", () => connectDialog(), { icon: "link", cls: "quiet" }), button("", () => settingsDialog(), { icon: "gear", cls: "quiet", title: "Settings" })]); document.title = "360 Reframe"; }
+  home() { this.top([], [], [button("Connect Claude", () => connectDialog(), { icon: "link", cls: "quiet" }), button("", () => settingsDialog(), { icon: "gear", cls: "quiet", title: "Settings" })]); document.title = "360 Reframer"; }
   top(left = [], middle = [], right = []) {
-    const logo = el("button.logo", { type: "button", title: this.name === "studio" ? "Back to your clips" : "360 Reframe", onclick: () => this.go("") }, this.name === "studio" && icon("back"), el("img", { src: "/web/logo.svg", alt: "" }), el("span", el("b", "360"), " Reframe"));
+    const logo = el("button.logo", { type: "button", title: this.name === "studio" ? "Back to your clips" : "360 Reframer", onclick: () => this.go("") }, this.name === "studio" && icon("back"), el("picture", this.name === "studio" && el("source", { media: "(max-width: 1240px)", srcset: "/web/symbol.svg" }), el("img", { src: "/web/logo-line.svg", alt: "360 Reframer" })));
     this.bar.replaceChildren(logo, ...left, el("div.gap"), ...middle, el("div.gap"), this.busy, ...right);
   }
 
@@ -57,7 +57,7 @@ class App {
     const left = j => { const s = Date.now() / 1000 - j.made; return j.state === "working" && j.progress > .08 && s > 4 ? `, about ${clock(s / j.progress * (1 - j.progress))} left` : ""; };
     this.list.replaceChildren(el("ul", all.length ? all.map(j => el("li", el("div.line", el("b", `${j.title}, ${this.nameOf(j.path)}`), j.state === "done" && j.result?.out && button("Play", () => { this.list.remove(); playDialog([j.result.out], this.nameOf(j.path)); }), j.state === "done" && j.result?.out && button("Show file", () => api("reveal", { path: j.result.out })), !j.ended && button("Stop", () => api("stop", { id: j.id }))),
       j.state === "working" && el("div.bar", el("i", { style: { "--p": j.progress * 100 + "%" } })), el("small" + (j.state === "failed" ? ".bad" : ""), j.state === "working" ? (j.note || Math.round(j.progress * 100) + "%") + left(j) : { queued: "Waiting", done: "Done", stopped: "Stopped", failed: j.error }[j.state]))) : el("li", el("small", "Nothing is running."))),
-      all.some(j => j.ended) && el("button", { type: "button", onclick: async () => { await api("clear"); for (const [k, j] of this.jobs) if (j.ended) this.jobs.delete(k); this.list.remove(); this.working(); } }, "Clear finished"));
+      ...(all.some(j => j.ended) ? [el("button", { type: "button", onclick: async () => { await api("clear"); for (const [k, j] of this.jobs) if (j.ended) this.jobs.delete(k); this.list.remove(); this.working(); } }, "Clear finished")] : []));
   }
 }
 globalThis.reframe = new App();

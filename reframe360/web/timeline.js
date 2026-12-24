@@ -1,8 +1,8 @@
 // The timeline: time, shots with small pictures, what is said, and where followed subjects can be seen.
-import { KEY, button, clamp, clock, el, icon, later, menu } from "./core.js";
+import { KEY, VALUES, button, clamp, clock, el, icon, later, style } from "./core.js";
 
 const STEPS = [.1, .2, .5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600], PIC = 63, PAD = 10;
-export const MARK = { me: "var(--ground)", world: "var(--sky)", track: "var(--target)" };
+export const MARK = { me: "var(--sky)", world: "var(--orange)", track: "var(--follow)" };
 
 export class Timeline {
   constructor(studio) {
@@ -98,13 +98,13 @@ export class Timeline {
     if (c.width !== Math.round(w * k) || c.height !== Math.round(h * k)) { c.width = Math.round(w * k); c.height = Math.round(h * k); c.style.width = w + "px"; c.style.height = h + "px"; }
     g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h);
     const step = STEPS.find(s => s * this.px >= 64) || 1200;
-    g.fillStyle = "#7f8a95"; g.font = "11.5px Bahnschrift, sans-serif"; g.textBaseline = "middle";
+    g.fillStyle = style("faint"); g.font = VALUES(); g.letterSpacing = "-.4px"; g.textBaseline = "middle";
     for (let n = Math.max(0, Math.floor((left - PAD) / this.px / step)); n * step * this.px < left + w && n * step <= this.s.info.seconds; n++) {
       const x = n * step * this.px + PAD - left; g.fillRect(x, 15, 1, 6); g.fillText(clock(n * step, step < 1), x + 4, 11);
       for (let q = 1; q < 5; q++) g.fillRect(x + q * step * this.px / 5, 18, 1, 3);
     }
     const p = this.s.peaks; if (!p?.length) return;
-    g.fillStyle = "#39424b"; const rate = this.s.info.sound_rate, each = Math.max(rate / this.px * 3, .001);
+    g.fillStyle = style("edge"); const rate = this.s.info.sound_rate, each = Math.max(rate / this.px * 3, .001);
     for (let x = -(left % 3); x < w; x += 3) { const a = Math.floor((x + left - PAD) / this.px * rate), b = Math.max(a + 1, Math.floor(a + each)); let m = 0; for (let i = Math.max(a, 0); i < b && i < p.length; i++) if (p[i] > m) m = p[i]; const y = m / 255 * 40; g.fillRect(x, 139 - y, 2, Math.max(y, 1)); }
   }
   place() {

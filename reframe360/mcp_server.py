@@ -16,14 +16,15 @@ from typing import Annotated, Any, Literal
 import anyio.from_thread
 from mcp.server.mcpserver import Context, Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
-from mcp.types import ToolAnnotations
+from mcp.types import Icon, ToolAnnotations
 from PIL import Image as Picture, ImageDraw
 from pydantic import Field
 
-from . import __version__, ff, library, look, plan as P, settings, speech, talk, track
+from . import NAME, __version__, ff, library, look, plan as P, settings, speech, talk, track
 from .guide import GUIDE
 from .studio import Studio
 
+LOGO = Path(__file__).parent / "web" / "logo.svg"
 WAIT = 50                    # seconds a tool waits for long work before it answers "not finished yet"; some programs give up after 60
 Shape = Literal["16:9", "9:16", "1:1", "4:5", "4:3", "21:9"]
 Clip = Annotated[str, Field(description="Full path of the clip")]
@@ -176,7 +177,8 @@ def tell(c, plan, said=True):
 
 
 def build(allow_export=True):
-    s = MCPServer("reframe360", title="360 Reframe", version=__version__, instructions=GUIDE)
+    s = MCPServer("reframe360", title=NAME, version=__version__, instructions=GUIDE, website_url="https://github.com/RenderDeMartes/reframe360",
+                  icons=[Icon(src="data:image/svg+xml;base64," + base64.b64encode(LOGO.read_bytes()).decode(), mimeType="image/svg+xml", sizes=["any"])])
 
     def tool(title, reads=True):
         """Registers a tool. What goes wrong is told to Claude in words."""
@@ -225,13 +227,13 @@ def build(allow_export=True):
 
     @tool("Look all round")
     def overview(path: Clip, times_s: Annotated[list[float], Field(description="1 to 8 seconds of the clip")]) -> Image:
-        """Up to 8 small level panoramas with a yaw/pitch grid in degrees, in reading order. The red mark is where the front lens points."""
+        """Up to 8 small level panoramas with a yaw/pitch grid in degrees, in reading order. The blue mark is where the front lens points."""
         c = desk.clip(path)
         return jpg(look.overview(c, times(c, times_s, 8)))
 
     @tool("Look closely all round")
     def panorama(path: Clip, time_s: Second) -> Image:
-        """One large level panorama with a yaw/pitch grid, to find out where exactly something is. Followed subjects are marked in blue."""
+        """One large level panorama with a yaw/pitch grid, to find out where exactly something is. The front lens is marked in blue, followed subjects in pink."""
         c = desk.clip(path)
         t = times(c, [time_s], 1)[0]
         marks = []

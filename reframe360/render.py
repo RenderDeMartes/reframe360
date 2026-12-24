@@ -176,7 +176,7 @@ def render(clip, plan, out, width=None, height=None, mbps=None, start=0.0, end=N
         encoder.wait()
         if encoder.returncode or trouble:
             time.sleep(0.1)
-            raise RuntimeError("the encoder failed: " + b"".join(errors).decode(errors="replace")[-500:])
+            raise RuntimeError("the file could not be written. Is there enough room on the disk? " + b"".join(errors).decode(errors="replace")[-500:])
         if pano:
             spherical.mark(tmp)
         tmp.rename(out)

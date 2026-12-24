@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "reframe360"
 dynamic = ["version"]
-description = "360 Reframe turns 360 footage into flat video: a clean join, tracking, automatic edits, and Claude as your editor"
+description = "360 Reframer turns 360 footage into flat video: a clean join, tracking, automatic edits, and Claude as your editor"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
@@ -26,7 +26,7 @@ dependencies = [
 reframe360 = "reframe360.__main__:main"
 
 [project.gui-scripts]
-360-reframe = "reframe360.__main__:main"
+360-reframer = "reframe360.__main__:main"
 
 [project.urls]
 Homepage = "https://github.com/RenderDeMartes/reframe360"

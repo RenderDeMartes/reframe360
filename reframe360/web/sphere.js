@@ -104,7 +104,7 @@ export class Sphere {
   constructor(canvas) {
     this.canvas = canvas;
     this.gl = canvas.getContext("webgl2", { antialias: false, alpha: false, desynchronized: false, powerPreference: "high-performance" });
-    if (!this.gl) throw new Error("This computer's graphics driver does not offer WebGL 2, which the live view needs.");
+    if (!this.gl) throw new Error("The live view needs WebGL 2. Update the driver of your graphics card, then start the app again.");
     this.cams = null; this.join = null; this.lens = null; this.ready = false; this.lut = null; this.shown = {};
   }
   static async make(canvas) {
@@ -194,5 +194,5 @@ export class Sphere {
     gl.uniform1i(this.at.touched, touched); gl.uniform1f(this.at.lutMix, lut ? look.lutMix ?? 1 : 0); gl.uniform1f(this.at.lutN, this.lut || 2);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
-  clear(r = 0.043, g = 0.05, b = 0.059) { const gl = this.gl; gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.clearColor(r, g, b, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
+  clear(r = 0.043, g = 0.047, b = 0.055) { const gl = this.gl; gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.clearColor(r, g, b, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
 }

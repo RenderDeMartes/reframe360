@@ -1,5 +1,6 @@
 """The studio behind the page: only for this computer, only with the key, and every action answers in words when something is wrong."""
 import json
+import re
 import threading
 import urllib.error
 import urllib.request
@@ -50,6 +51,15 @@ def test_strangers_stay_out(page, flat):
     assert page.do("work", key="wrong")[0] == 403 and page.get(f"/cams?path={path}")[0] == 403
     assert page.get("/web/%2e%2e/server.py")[0] == 404 and page.get("/web/app.css")[0] == 200
     assert page.get(f"/media?k={page.key}&path={quote(str(flat.path))}")[0] in (400, 404)      # nothing but previews and finished videos
+
+
+def test_everything_the_page_names_is_there(page):
+    kinds = {"js": "text/javascript", "css": "text/css", "glsl": "text/plain", "svg": "image/svg+xml", "woff2": "font/woff2"}
+    names = {n for f in server.WEB.iterdir() if f.suffix in (".html", ".css", ".js") for n in re.findall(r"""["'](?:/web|\.)/([\w.-]+)["']""", f.read_text(encoding="utf-8"))}
+    assert {"main.js", "core.js", "app.css", "sphere.glsl", "logo-line.svg"} | {f.name for f in server.WEB.glob("*.woff2")} <= names
+    for n in names:
+        with urllib.request.urlopen(f"{page.base}/web/{n}", timeout=30) as r:
+            assert r.headers["Content-Type"].startswith(kinds[n.rsplit(".", 1)[1]]) and r.read(), n
 
 
 def test_mistakes_are_explained(page, flat):

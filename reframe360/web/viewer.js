@@ -1,5 +1,5 @@
 // The picture: plays the preview video, draws the sphere, and lets people look around, zoom and point at things in it.
-import { button, clamp, el, link, numbers, wrap } from "./core.js";
+import { button, clamp, el, link, numbers, style, wrap } from "./core.js";
 import { Dial } from "./dial.js";
 import { Join, Sphere, direction, toPicture, toWorld, yawPitch } from "./sphere.js";
 
@@ -14,9 +14,9 @@ class Reel {
   async load() {
     const { path, photo, fps, frames } = this.info;
     if (photo) { const im = new Image(); im.src = link("photo", { path }); await im.decode(); this.source = im; this.picture(true); return; }
-    const v = this.video = document.createElement("video");
+    const v = this.video = document.body.appendChild(el("video.reel", { "aria-hidden": true }));      // never seen, but only a video in the page is played frame by frame
     v.preload = "auto"; v.src = link("media", { path }); v.volume = this.volume ?? 1;
-    await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error("The preview of this clip could not be played.")); });
+    await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error("The preview of this clip could not be played. Go back and open the clip again.")); });
     if (this.gone) return;
     const tick = (_, m) => {
       if (this.gone) return;
@@ -56,7 +56,7 @@ class Reel {
     if (x !== this.pace) { this.pace = x; this.from = null; if (this.video) this.video.playbackRate = clamp(x, .1, 16); }
     if (this.video) this.video.muted = this.quiet || x > 2.5;
   }
-  close() { this.gone = true; this.playing = false; if (this.video) { this.video.pause(); this.video.removeAttribute("src"); this.video.load(); } }
+  close() { this.gone = true; this.playing = false; if (this.video) { this.video.pause(); this.video.removeAttribute("src"); this.video.load(); this.video.remove(); } }
 }
 
 export class Viewer {
@@ -144,7 +144,7 @@ export class Viewer {
     this.mark(pose);
     if (s.cam) {
       const here = this.s.tracks.map(t => [t, this.s.spot(t, this.reel.t)]).filter(x => x[1]);
-      this.dial.draw(pose, this.shape, [...(this.info.flat ? [] : [{ yaw: yawPitch(s.front())[0], colour: "#e09a45", lens: true }]), ...here.map(([, p]) => ({ yaw: p[0], colour: "#f57ccb" }))]);
+      this.dial.draw(pose, this.shape, [...(this.info.flat ? [] : [{ yaw: yawPitch(s.front())[0], colour: style("sky"), lens: true }]), ...here.map(([, p]) => ({ yaw: p[0], colour: style("follow") }))]);
     }
     this.pickButton.setAttribute("aria-pressed", this.picking); this.mapButton.setAttribute("aria-pressed", this.map); this.gridButton.setAttribute("aria-pressed", this.thirds);
     this.canvas.style.cursor = this.picking ? "crosshair" : "";
@@ -155,7 +155,7 @@ export class Viewer {
     for (let e = 0; e < 4; e++) for (let i = 0; i < n; i++) { const q = i / n * 2 - 1, [u, v] = [[q, -1], [1, q], [-q, 1], [-1, -q]][e]; points.push(spot(toWorld(u, v, pose, this.shape))); }
     g.beginPath(); points.forEach((p, i) => { const o = points[(i || points.length) - 1]; i && Math.abs(p[0] - o[0]) < c.width / 2 ? g.lineTo(...p) : g.moveTo(...p); });
     if (Math.abs(points[0][0] - points.at(-1)[0]) < c.width / 2) g.lineTo(...points[0]);
-    g.lineJoin = "round"; g.strokeStyle = "#0b0d0fb0"; g.lineWidth = 5 * a.k; g.stroke(); g.strokeStyle = "#56b4f3"; g.lineWidth = 2 * a.k; g.stroke();
+    g.lineJoin = "round"; g.strokeStyle = style("veil"); g.lineWidth = 5 * a.k; g.stroke(); g.strokeStyle = style("orange"); g.lineWidth = 2 * a.k; g.stroke();
   }
   project(yaw, pitch, pose) {                           // a direction -> where it is on the page, or null
     const a = this.area;

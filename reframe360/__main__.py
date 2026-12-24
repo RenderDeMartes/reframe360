@@ -6,6 +6,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from . import NAME, __version__
+
 
 def size(text):
     """1080 or 1920x1080 -> its numbers."""
@@ -16,9 +18,8 @@ def size(text):
 
 
 def parser():
-    p = argparse.ArgumentParser(prog="reframe360", description="360 Reframe: turns 360 footage into flat video. Without a command it opens the app.")
-    from . import __version__
-    p.add_argument("--version", action="version", version=f"360 Reframe {__version__}")
+    p = argparse.ArgumentParser(prog="reframe360", description=f"{NAME}: turns 360 footage into flat video. Without a command it opens the app.")
+    p.add_argument("--version", action="version", version=f"{NAME} {__version__}")
     sub = p.add_subparsers(dest="cmd", metavar="command")
 
     a = sub.add_parser("app", help="open the app (default)")
@@ -134,7 +135,7 @@ def export(o):
 
 def main():
     if sys.stdout is None or sys.stderr is None:         # the app without a terminal: what would be printed goes to a file
-        log = open(Path(tempfile.gettempdir()) / "360-reframe.log", "w", encoding="utf-8", buffering=1)
+        log = open(Path(tempfile.gettempdir()) / "360-reframer.log", "w", encoding="utf-8", buffering=1)
         sys.stdout, sys.stderr = sys.stdout or log, sys.stderr or log
     for s in (sys.stdout, sys.stderr):
         if hasattr(s, "reconfigure"):

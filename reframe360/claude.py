@@ -7,7 +7,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from . import ff, plan as P, settings, speech
+from . import NAME, ff, plan as P, settings, speech
 
 HOME = Path(tempfile.gettempdir()) / "reframe360-claude"        # always the same folder, so that conversations can go on
 STEPS = {"clip_info": "Reading about the clip", "transcript": "Reading what is said", "overview": "Looking around{at}", "panorama": "Looking closely around{at}", "view": "Trying a view{at}",
@@ -24,7 +24,7 @@ def me(window=False):
     """The command that starts this program: for tools and terminals, or (window) for the app."""
     here = Path(sys.executable)
     if getattr(sys, "frozen", False):
-        return [str(here.with_name("360 Reframe.exe" if window else "reframe360.exe"))]
+        return [str(here.with_name(f"{NAME}.exe" if window else "reframe360.exe"))]
     if window and here.with_name("pythonw.exe").is_file():
         here = here.with_name("pythonw.exe")
     return [str(here), "-m", "reframe360"]

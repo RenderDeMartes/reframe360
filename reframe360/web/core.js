@@ -7,8 +7,8 @@ export async function api(name, args = {}, raw = false) {
   let r;
   try {
     r = await fetch("/api/" + name, { method: "POST", headers: { "X-Token": KEY, "Content-Type": "application/json" }, body: JSON.stringify(args) });
-  } catch { throw new Trouble("360 Reframe is not running any more. Start it again, then reload this window."); }
-  if (r.status === 403) throw new Trouble("360 Reframe was restarted. Reload this window.");
+  } catch { throw new Trouble("360 Reframer is not running any more. Start it again, then reload this window."); }
+  if (r.status === 403) throw new Trouble("360 Reframer was restarted. Reload this window.");
   if (raw && r.ok) return r;
   const d = await r.json();
   if (!r.ok) throw new Trouble(d.error);
@@ -34,6 +34,12 @@ export function listen() {
   s.onerror = () => emit("link", false);
 }
 
+// --- the brand, for what is drawn by hand: colours and typefaces come from app.css ---
+const styles = {};
+export const style = name => styles[name] ||= getComputedStyle(document.documentElement).getPropertyValue("--" + name).trim();
+export const VALUES = () => "600 12px " + style("mono");
+export const lettering = document.fonts.load('600 12px "Red Hat Mono"').catch(() => {});      // a canvas does not wait for its typeface by itself
+
 // --- elements ---
 // el("button.primary", {onclick, title}, "text", otherElement)
 export function el(what, props, ...inside) {
@@ -43,6 +49,7 @@ export function el(what, props, ...inside) {
   if (classes.length) e.setAttribute("class", classes.join(" "));
   if (props && (typeof props !== "object" || props instanceof Node || Array.isArray(props))) { inside.unshift(props); props = null; }
   for (const [k, v] of Object.entries(props || {})) {
+    if (k.startsWith("aria-")) { v != null && e.setAttribute(k, v); continue; }      // these say "true" or "false" in words
     if (v == null || v === false) continue;
     if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
     else if (k === "style" && typeof v === "object") for (const [a, b] of Object.entries(v)) e.style.setProperty(a, b);

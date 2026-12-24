@@ -1,4 +1,5 @@
 """Read the metadata trailer Insta360 cameras append to .insv/.lrv files (read-only)."""
+import os
 import struct
 
 def records(path):
@@ -8,7 +9,7 @@ def records(path):
         f.seek(n - 40); size = struct.unpack("<I", f.read(4))[0]
         f.seek(n - 32)
         if f.read(32) != b"8db42d694ccc418790edff439fe026bf":
-            raise ValueError("no Insta360 trailer in " + path)
+            raise ValueError(f"The end of {os.path.basename(path)} is missing. Copy the file from the memory card again.")
         # videos end with an index of all records; photos only chain them back to front
         f.seek(n - 78); first, s0 = struct.unpack("<HI", f.read(6))
         if first != 0:

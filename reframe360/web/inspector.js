@@ -1,5 +1,5 @@
 // The right side: everything about the shot under the playhead, and the colours of the whole video.
-import { api, base, button, clamp, el, icon, menu, say, wrap } from "./core.js";
+import { api, base, button, clamp, el, icon, menu, say } from "./core.js";
 import { MARK } from "./timeline.js";
 
 // A slider with its number. value(): what it shows; input(x): it was moved.
@@ -42,7 +42,7 @@ const SPEEDS = [.25, .5, 1, 2, 4, 8];
 export class Inspector {
   constructor(studio) {
     this.s = studio; this.tab = "shot";
-    this.tabs = choice([["shot", "Shot"], ["look", "Colour"]], () => this.tab, v => { this.tab = v; this.render(true); }, "What to change");
+    this.tabs = choice([["shot", "Shot"], ["look", "Colour"]], () => this.tab, v => { this.tab = v; this.render(true); this.in.scrollTop = 0; }, "What to change");
     this.in = el("div.in"); this.root = el("aside.side.right", { "aria-label": "Settings" }, this.tabs, this.in);
   }
   // What the panel is made of. As long as this stays the same, only the values are refreshed: a slider in use is never replaced.
@@ -75,7 +75,7 @@ export class Inspector {
         choice([["still", "Still", "The camera stays put"], ["move", "Slow move", "Glides from one view to another over the whole shot"], ["keys", "Free move", "Goes through as many views as you like"]], () => kind, v => S.moveKind(v), "Movement"),
         kind === "move" && el("div.ends", button("Start view", () => S.goEnd(0), { title: "Go to the start of the shot and change it there", "aria-pressed": S.nearStart }), button("End view", () => S.goEnd(1), { title: "Go to the end of the shot and change it there", "aria-pressed": !S.nearStart })),
         kind === "move" && el("p.note", "Go to one end, look where you want, then press Enter."),
-        kind === "keys" && el("div.keys", s.keys.map((k, n) => button(S.when(k.t), () => S.seek(k.t), { icon: "key", cls: "quiet", oncontextmenu: e => { e.preventDefault(); menu({ x: e.clientX, y: e.clientY }, [["Remove this point", () => S.dropKey(n), "bin"]]); } })), button("Add here", () => S.addKey(), { icon: "plus", title: "Another point of the move, at the playhead (K)" })),
+        kind === "keys" && el("div.keys", s.keys.map((k, n) => button(S.when(k.t), () => S.seek(k.t), { icon: "key", cls: "quiet num", title: "Go to this point. Right-click to remove it.", oncontextmenu: e => { e.preventDefault(); menu({ x: e.clientX, y: e.clientY }, [["Remove this point", () => S.dropKey(n), "bin"]]); } })), button("Add here", () => S.addKey(), { icon: "plus", title: "Another point of the move, at the playhead (K)" })),
         aim !== "world" && field("Smooth", "smooth", .5, { min: 0, max: 3, step: .05, digits: 2, unit: " s", title: "How lazily the view follows. More is calmer." }),
         aim === "track" && this.add(toggle("Zoom by itself", () => !!S.plan.shots[S.shot]?.fill, on => S.set("fill", on ? .5 : undefined), "Keeps the subject the same size")),
         s.fill && field("Size in the picture", "fill", .5, { min: .05, max: .95, step: .01, digits: 2, mark }),
@@ -94,7 +94,7 @@ export class Inspector {
     return [
       el("div.sec", el("div.ends", button("Balance", async () => { const d = await api("colour", { path: S.info.path }); S.colour({ ...d.look }); say("Brightness and colours balanced"); }, { icon: "wand", title: "Sets light and white balance from the clip itself" }), button("Reset", () => S.colour(null), { icon: "undo", title: "Back to the colours of the camera" })), see),
       el("div.sec", el("h3", "Light"), field("Exposure", "ev", -2, { max: 2 }), field("Contrast", "contrast"), field("Lights", "lights"), field("Darks", "darks")),
-      el("div.sec", el("h3", "Colour"), field("Warmth", "warmth", -1, { mark: "#e0a04a", title: "Blue to the left, orange to the right" }), field("Tint", "tint", -1, { title: "Green to the left, magenta to the right" }), field("Vibrance", "vibrance", -1, { title: "Lifts the pale colours first and is gentle with skin" }), field("Saturation", "saturation")),
+      el("div.sec", el("h3", "Colour"), field("Warmth", "warmth", -1, { title: "Blue to the left, orange to the right" }), field("Tint", "tint", -1, { title: "Green to the left, magenta to the right" }), field("Vibrance", "vibrance", -1, { title: "Lifts the pale colours first and is gentle with skin" }), field("Saturation", "saturation")),
       el("div.sec", el("h3", "Film"),
         button(L.lut ? base(L.lut) : "Load a .cube look", async e => { const got = await api("pick", { what: "cube" }); if (got.path) await S.lut(got.path); }, { icon: "folder", title: "A colour table (LUT) from any grading program" }),
         L.lut && this.add(slider("Strength", { min: 0, max: 1, step: .01, digits: 2, value: () => S.plan.look?.lutMix ?? 1, input: v => S.colour({ lutMix: v }), reset: 1 })), L.lut && button("Remove it", () => S.colour({ lut: undefined, lutMix: undefined }), { icon: "close", cls: "quiet" }),

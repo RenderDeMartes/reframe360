@@ -116,7 +116,7 @@ class Frames:
         """(frame number, picture), or None at the end."""
         item = self.queue.get()
         if item is None and self.error:
-            raise RuntimeError(f"the video could not be read: {self.error}")
+            raise RuntimeError(f"a part of the video could not be read. The file may be damaged: copy it from the memory card again. ({self.error})")
         return item
 
     def __iter__(self):

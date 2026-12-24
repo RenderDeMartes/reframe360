@@ -1,6 +1,6 @@
 // One clip on the table: its edit, everything known about it, and what the keyboard does. The parts of the page around it
 // (picture, timeline, settings, side panel) only show this and call its methods.
-import { Trouble, api, button, clamp, clock, el, icon, later, latest, many, menu, numbers, on, say, when, wrap } from "./core.js";
+import { Trouble, api, button, clamp, clock, el, later, latest, lettering, many, menu, numbers, on, say, when, wrap } from "./core.js";
 import { Panels, autoDialog, exportDialog, keysDialog } from "./panels.js";
 import { Inspector } from "./inspector.js";
 import { Timeline } from "./timeline.js";
@@ -30,7 +30,7 @@ export class Studio {
     const info = await api("open", { path: this.path }); if (this.gone) return;
     this.path = info.path; this.info = info; this.plan = info.plan; this.saved = JSON.stringify(info.plan); this.take(info);
     this.top();
-    await Promise.all([this.view.open(info), this.solve(this.plan)]); if (this.gone) return;
+    await Promise.all([this.view.open(info), this.solve(this.plan), lettering]); if (this.gone) return;
     this.view.message.textContent = info.preview ? "" : "Making a preview of this clip first. This happens once.";
     if (t) this.seek(t);
     this.line.scale(0); this.inspector.render(true); this.panels.render(); this.view.place(); this.view.dirty();
@@ -81,7 +81,7 @@ export class Studio {
     [...this.shapes.children].forEach((b, i) => b.append(el("i", { style: { width: SHAPES[i][1] + "px", height: SHAPES[i][2] + "px" } })));
     this.undoButton = button("", () => this.undo(), { icon: "undo", cls: "quiet", title: "Undo (Ctrl + Z)" }); this.redoButton = button("", () => this.redo(), { icon: "redo", cls: "quiet", title: "Redo (Ctrl + Shift + Z)" });
     this.app.top([el("div.title", el("h1", w.both), el("span", `${info.name}${info.flat ? "" : ", " + info.model}`))],
-      [this.undoButton, this.redoButton, this.shapes], [button("Auto edit", () => autoDialog([info.path], info), { icon: "wand", title: "Edit this clip automatically" }), button("Export", () => exportDialog(this), { icon: "export", cls: "go", title: "Make the finished video (E)" })]);
+      [this.undoButton, this.redoButton, this.shapes], [button("Auto edit", () => autoDialog([info.path], info), { icon: "wand", title: "Edit this clip automatically" }), this.exportButton = button("Export", () => exportDialog(this), { icon: "export", cls: "go", title: "Make the finished video (E)" })]);
     this.buttons();
   }
   buttons() { if (!this.shapes) return; this.undoButton.disabled = !this.past.length; this.redoButton.disabled = !this.future.length; for (const b of this.shapes.children) b.setAttribute("aria-pressed", b.dataset.v === (this.plan.aspect || "16:9")); }
@@ -151,9 +151,9 @@ export class Studio {
   looked() {                                            // the picture was turned by hand, or let go
     const v = this.view, s = this.plan.shots[this.shot], here = s.keys ? "Move through this view" : s.to ? (this.nearStart ? "Use as start view" : "Use as end view") : "Use for this shot", key = (v.free ? here : "") + v.picking;
     if (key !== this.barred) {
-      this.barred = key; v.bar.hidden = !v.free && !v.picking;
+      this.barred = key; v.bar.hidden = !v.free && !v.picking; v.bar.classList.toggle("follow", v.picking); this.exportButton?.classList.toggle("go", !v.free || v.picking);      // one orange button at a time: the next thing to do
       v.bar.replaceChildren(...(v.picking ? [el("span", "Click on who or what to follow"), button("", () => v.pick(false), { icon: "close", cls: "quiet", title: "Stop choosing (Esc)" })]
-        : v.free ? [button(here, () => this.use(), { cls: "go", title: "Enter" }), button("New shot here", () => this.fresh(), { title: "N" }), !s.keys && button("Add to a move", () => this.addKey(), { title: "The camera moves on to this view (K)" }), button("", () => v.leave(), { icon: "close", cls: "quiet", title: "Go back to the edit (Esc)" })].filter(Boolean) : []));
+        : v.free ? [button(here, () => this.use(), { cls: "go", title: "The shot shows what you are looking at now (Enter)" }), button("New shot here", () => this.fresh(), { title: "A cut here, and a new shot with this view (N)" }), !s.keys && button("Add to a move", () => this.addKey(), { title: "The camera moves on to this view (K)" }), button("", () => v.leave(), { icon: "close", cls: "quiet", title: "Go back to the edit (Esc)" })].filter(Boolean) : []));
     }
     this.inspector.render(); this.report();
   }

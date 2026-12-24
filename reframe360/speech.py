@@ -30,7 +30,7 @@ def _folder(say):
     try:
         return download_model(MODEL)
     except Exception as e:
-        raise RuntimeError("The speech model is not on this computer yet and could not be fetched. Is there an internet connection?") from e
+        raise RuntimeError("The speech model is not on this computer yet and could not be fetched. Connect to the internet and try again.") from e
 
 
 def path(clip):

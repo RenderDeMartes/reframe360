@@ -8,12 +8,12 @@ import webbrowser
 from pathlib import Path
 from urllib.parse import quote
 
-from . import server, settings, talk
+from . import NAME, server, settings, talk
 from .studio import Studio
 
-NAME, ID = "360 Reframe", "RenderDeMartes.360Reframe"
+ID = "RenderDeMartes.360Reframer"
 ICON = Path(__file__).parent / "web" / "icon.ico"
-BACK = "#0c0e10"                 # the page's own background, so that nothing flashes white
+BACK, BAR, INK = "#0b0c0e", "#141518", "#ffffff"         # --room, --panel and --ink of the page, so that nothing flashes white
 LEAVE = 90                       # seconds without any page before an app without a window ends by itself
 
 
@@ -68,7 +68,7 @@ def _announce():
     """A sign that the installer looks for, so that it does not replace or remove the app while it runs."""
     if sys.platform == "win32":
         import ctypes
-        ctypes.windll.kernel32.CreateMutexW(None, False, "360Reframe")
+        ctypes.windll.kernel32.CreateMutexW(None, False, "360Reframer")
 
 
 def _stay(studio, forever):
@@ -149,7 +149,7 @@ def _dark(w):
         import ctypes
         handle = w.native.Handle.ToInt32()
         number = lambda c: int(c[5:7] + c[3:5] + c[1:3], 16)
-        for what, value in ((20, 1), (35, number("#14181b")), (36, number("#eef2f4"))):       # dark buttons, bar, text
+        for what, value in ((20, 1), (35, number(BAR)), (36, number(INK))):       # dark buttons, bar, text
             ctypes.windll.dwmapi.DwmSetWindowAttribute(handle, what, ctypes.byref(ctypes.c_int(value)), 4)
     except Exception:                                    # only looks
         pass

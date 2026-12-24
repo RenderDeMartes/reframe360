@@ -1,13 +1,13 @@
 // The left side (people, words, Claude) and the dialogs.
-import { api, base, button, clock, dialog, el, icon, link, many, menu, say, size } from "./core.js";
+import { api, base, button, clock, dialog, el, icon, link, many, menu, say } from "./core.js";
 import { choice, slider, toggle } from "./inspector.js";
 
-const IDEAS = ["Edit this clip", "Show the things I talk about", "Make it calmer, with fewer moves", "Only the best 30 seconds, for a Short"];
+const IDEAS = ["Edit this clip", "Show the things I talk about", "Make it calmer, with fewer moves", "The best 30 seconds, for a Short"];
 
 export class Panels {
   constructor(studio) {
     this.s = studio; this.tab = "people";
-    this.tabs = choice([["people", "People"], ["words", "Words"], ["claude", "Claude"]], () => this.tab, v => { this.tab = v; this.render(); }, "Side panel");
+    this.tabs = choice([["people", "People"], ["words", "Words"], ["claude", "Claude"]], () => this.tab, v => { this.tab = v; this.render(); this.in.scrollTop = 0; }, "Side panel");
     this.in = el("div.in"); this.root = el("aside.side.left", { "aria-label": "People, words and Claude" }, this.tabs, this.in);
   }
   render() {
@@ -72,7 +72,7 @@ export class Panels {
   // --- Claude ---
   makeTalk() {
     const box = el("textarea", { placeholder: "Tell Claude how to edit this clip", rows: 3, "aria-label": "Message to Claude", onkeydown: e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } } });
-    const form = el("form", { onsubmit: e => { e.preventDefault(); this.ask(box.value); box.value = ""; } }, box, el("div.foot", el("span", "Uses your own Claude plan"), this.send = button("Send", null, { cls: "go", type: "submit", icon: "send" })));
+    const form = el("form", { onsubmit: e => { e.preventDefault(); this.ask(box.value); box.value = ""; } }, box, el("div.foot", el("span", "Uses your own Claude plan"), this.send = button("Send", null, { type: "submit", icon: "send", title: "Send to Claude (Enter)" })));
     this.log = el("ul"); this.talk = el("div.talk", this.log, form);
     api("claude").then(d => { this.claude = d; this.chat(); });
   }
@@ -83,7 +83,7 @@ export class Panels {
     const down = this.log.scrollHeight - this.log.scrollTop - this.log.clientHeight < 60;
     this.log.replaceChildren(...S.chat.map(m => el("li." + (m.who === "you" ? "you" : "it"), m.text)),
       ...(live ? [el("li.doing", live.state === "queued" ? "Waiting for another clip to finish" : live.note || "Starting", el("div.bar", el("i", { style: { "--p": live.progress * 100 + "%" } })))] : last?.state === "failed" ? [el("li.bad", last.error)] : []),
-      ...(!S.chat.length && !live ? [this.claude && !this.claude.installed ? el("li", "Claude Code is not installed on this computer, so Claude cannot edit from here yet. The button below shows how to connect Claude to 360 Reframe.") : el("li.dim", "Claude reads what is said, looks at the footage, and edits the clip while you watch. You can change everything afterwards, or ask for something else."),
+      ...(!S.chat.length && !live ? [this.claude && !this.claude.installed ? el("li", "Claude Code is not installed on this computer, so Claude cannot edit from here yet. The button below shows how to connect Claude to 360 Reframer.") : el("li.dim", "Claude reads what is said, looks at the footage, and edits the clip while you watch. You can change everything afterwards, or ask for something else."),
         el("li", el("div.chips", this.claude && !this.claude.installed ? button("How to connect Claude", () => connectDialog(), { icon: "link" }) : IDEAS.map(x => button(x, () => this.ask(x)))))] : []),
       ...(S.chat.length && !live ? [el("li", button("New conversation", async () => { await api("forget_chat", { path: S.path }); S.refresh(); }, { cls: "quiet", icon: "plus" }))] : []));
     this.send.disabled = !!live;
@@ -138,16 +138,16 @@ export function playDialog(files, title) {                // finished videos of 
 
 export function keysDialog() {
   const keys = [["Space", "Play or pause"], ["← →", "One frame, with Shift one second"], ["↑ ↓", "Previous or next cut"], ["J L", "Five seconds back or on"], ["S", "Split: start a new shot"], ["Delete", "Remove the shot, the one before goes on"], ["X", "Leave the shot out"], ["Enter", "Use the view you looked at"], ["N", "New shot with this view"], ["K", "Point of a free move"], ["F", "Follow: click on somebody"], ["M", "Everything around the camera"], ["G", "Lines for composing"], ["E", "Export"], ["Ctrl Z", "Undo, with Shift redo"], ["Esc", "Back to the edit"]];
-  dialog("Keyboard", el("div.body", { style: { "grid-template-columns": "1fr 1fr", gap: "9px 28px" } }, keys.map(([k, t]) => el("div", { style: { display: "flex", gap: "12px", "align-items": "center" } }, el("span", { style: { width: "74px", display: "flex", gap: "4px" } }, k.split(" ").map(x => el("kbd", x))), el("span", t)))));
+  dialog("Keyboard", el("div.body", { style: { "grid-template-columns": "1fr 1fr", gap: "9px 28px" } }, keys.map(([k, t]) => el("div", { style: { display: "flex", gap: "12px", "align-items": "center" } }, el("span", { style: { flex: "0 0 78px", display: "flex", gap: "4px" } }, k.split(" ").map(x => el("kbd", x))), el("span", t)))));
 }
 
 export async function connectDialog() {
   const body = el("div.body"), copy = text => button("Copy", async () => { await navigator.clipboard.writeText(text); say("Copied"); }, { icon: "copy" });
-  const set = async (e, on) => { const b = e.currentTarget; b.disabled = true; b.lastChild.textContent = on ? "Connecting" : "Disconnecting"; try { show(await api("connect", { on })); say(on ? "Claude knows 360 Reframe now" : "Disconnected"); } catch (x) { show(await api("claude")); throw x; } };
+  const set = async (e, on) => { const b = e.currentTarget; b.disabled = true; b.lastChild.textContent = on ? "Connecting" : "Disconnecting"; try { show(await api("connect", { on })); say(on ? "Claude knows 360 Reframer now" : "Disconnected"); } catch (x) { show(await api("claude")); throw x; } };
   const show = c => {
     const [code, ...others] = c.connect.map(([title, note, text]) => el("div.sec", el("h3", title), note && el("p.note", note), el("pre", text), el("div", copy(text))));
     body.replaceChildren(el("p", "Claude can open your clips, look at the footage, follow people, edit and export, while you watch it happen here."),
-      ...(c.installed ? [el("div.sec", el("h3", "Claude Code"), el("p.note", c.connected ? "Connected. Start a new conversation, in a terminal or in the Code tab of the Claude app, and say what you want." : "One click, and Claude knows 360 Reframe in every new conversation, in a terminal and in the Code tab of the Claude app."),
+      ...(c.installed ? [el("div.sec", el("h3", "Claude Code"), el("p.note", c.connected ? "Connected. Start a new conversation, in a terminal or in the Code tab of the Claude app, and say what you want." : "One click, and Claude knows 360 Reframer in every new conversation, in a terminal and in the Code tab of the Claude app."),
         el("div", c.connected ? button("Disconnect", e => set(e, false), { icon: "close" }) : button("Connect", e => set(e, true), { icon: "link", cls: "go" })))] : [code]),
       el("details", el("summary", "Other ways to connect"), el("div", ...(c.installed ? [code] : []), ...others)),
       el("p.note", c.installed ? "The Claude tab next to every clip works without connecting anything." : "Claude Code is not installed on this computer. Install it to use the Claude tab next to every clip."));

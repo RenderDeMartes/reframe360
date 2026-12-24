@@ -1,8 +1,8 @@
 // The dial: where the picture looks. Outside, a compass that turns with the view: what is at the top is straight ahead.
 // Inside, the horizon of an aircraft: sky, ground, and the frame of the picture against them.
-import { el, clamp, wrap } from "./core.js";
+import { VALUES, clamp, el, style, wrap } from "./core.js";
 
-const SIZE = 132, RIM = 64, DISC = 47, RAD = Math.PI / 180, SCALE = DISC / 62;     // SCALE: pixels per degree inside
+const SIZE = 144, RIM = 70, DISC = 47, MID = (RIM + DISC) / 2, RAD = Math.PI / 180, SCALE = DISC / 62;     // SCALE: pixels per degree inside
 
 export class Dial {
   // turned(pose): the person moved the dial. reset(): they double-clicked it.
@@ -40,15 +40,14 @@ export class Dial {
     this.last = { pose };
     const c = this.canvas.getContext("2d"), at = a => [Math.sin(a * RAD), -Math.cos(a * RAD)];
     c.setTransform(2, 0, 0, 2, SIZE, SIZE); c.clearRect(-SIZE, -SIZE, 2 * SIZE, 2 * SIZE);
-    c.fillStyle = "#101316e8"; c.beginPath(); c.arc(0, 0, RIM, 0, 7); c.fill();
+    c.fillStyle = style("sheet"); c.beginPath(); c.arc(0, 0, RIM, 0, 7); c.fill();
     // how much of the world the picture shows
     const half = clamp(Math.atan(Math.tan(Math.min(pose.fov, 178) * RAD / 2) * shape) / RAD * (1 + pose.distance * .55), 4, 180);
-    c.fillStyle = "#56b4f352"; c.beginPath(); c.arc(0, 0, RIM, (-90 - half) * RAD, (-90 + half) * RAD); c.arc(0, 0, DISC, (-90 + half) * RAD, (-90 - half) * RAD, true); c.fill();
-    c.strokeStyle = "#a6b0ba"; c.lineWidth = 1; c.fillStyle = "#f1f3f5"; c.font = "600 9px Bahnschrift, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+    c.fillStyle = style("orange") + "52"; c.beginPath(); c.arc(0, 0, RIM, (-90 - half) * RAD, (-90 + half) * RAD); c.arc(0, 0, DISC, (-90 + half) * RAD, (-90 - half) * RAD, true); c.fill();
+    c.strokeStyle = style("dim"); c.lineWidth = 1;
     for (let a = 0; a < 360; a += 15) {
       const [x, y] = at(a - pose.yaw);
-      if (a % 90 === 0) { c.fillText(String(wrap(a) === -180 ? 180 : wrap(a)), x * 55.5, y * 55.5); continue; }
-      const long = a % 45 === 0 ? 7 : 4;
+      const long = a % 45 === 0 ? 7 : 4; if (a % 90 === 0) continue;      // a number stands there
       c.beginPath(); c.moveTo(x * (RIM - 2), y * (RIM - 2)); c.lineTo(x * (RIM - 2 - long), y * (RIM - 2 - long)); c.stroke();
     }
     // sky and ground
@@ -60,13 +59,15 @@ export class Dial {
     c.globalAlpha = 1; c.restore();
     // the frame of the picture
     const h = clamp(pose.fov * SCALE, 12, 74), w = Math.min(h * shape, 86), k = Math.min(w, h) * .28;
-    c.strokeStyle = "#0b0d0f"; c.lineWidth = 2.5; c.lineJoin = "miter"; c.beginPath();
+    c.strokeStyle = style("black"); c.lineWidth = 2.5; c.lineJoin = "miter"; c.beginPath();
     for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.moveTo(x * w / 2, y * (h / 2 - k)); c.lineTo(x * w / 2, y * h / 2); c.lineTo(x * (w / 2 - k), y * h / 2); }
     c.stroke();
+    c.fillStyle = style("ink"); c.font = VALUES(); c.letterSpacing = "-.5px"; c.textAlign = "center"; c.textBaseline = "middle";
+    for (const a of [0, 90, 180, -90]) { const [x, y] = at(a - pose.yaw); c.fillText(a, x * MID, y * MID + .5); }
     for (const m of marks) {
       const [x, y] = at(m.yaw - pose.yaw);
-      c.fillStyle = m.colour; c.strokeStyle = "#101316"; c.lineWidth = 1.5; c.beginPath();
-      if (m.lens) { c.save(); c.translate(x * 56, y * 56); c.rotate((m.yaw - pose.yaw) * RAD); c.moveTo(0, -5.5); c.lineTo(5, 4); c.lineTo(-5, 4); c.closePath(); c.restore(); } else c.arc(x * 56, y * 56, 4, 0, 7);
+      c.fillStyle = m.colour; c.strokeStyle = style("panel"); c.lineWidth = 1.5; c.beginPath();
+      if (m.lens) { c.save(); c.translate(x * MID, y * MID); c.rotate((m.yaw - pose.yaw) * RAD); c.moveTo(0, -5.5); c.lineTo(5, 4); c.lineTo(-5, 4); c.closePath(); c.restore(); } else c.arc(x * MID, y * MID, 4, 0, 7);
       c.fill(); c.stroke();
     }
     const text = [`${Math.round(wrap(pose.yaw))}°`, `${pose.pitch > .5 ? "+" : ""}${Math.round(pose.pitch)}°`, `${Math.round(pose.fov)}° wide`];

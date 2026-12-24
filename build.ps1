@@ -1,4 +1,4 @@
-# Builds the app into dist: the folder "360 Reframe", which runs as it is, and the installer 360-Reframe-<version>-setup.exe (needs Inno Setup 6).
+# Builds the app into dist: the folder "360 Reframer", which runs as it is, and the installer 360-Reframer-<version>-setup.exe (needs Inno Setup 6.7 or newer).
 param([switch]$NoInstaller, [switch]$NoTests)
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
@@ -20,20 +20,20 @@ if (-not $NoTests) {
     if ($LASTEXITCODE) { throw "The tests failed" }
 }
 
-$version = (Select-String -Path "$root\reframe360\__init__.py" -Pattern '__version__ = "([^"]+)"').Matches[0].Groups[1].Value
-& $py -m PyInstaller --noconfirm --clean --log-level WARN --distpath "$tmp\dist" --workpath "$tmp\work" "$root\packaging\360-reframe.spec"
+$name, $version = foreach ($word in "NAME", "__version__") { (Select-String -Path "$root\reframe360\__init__.py" -Pattern "^$word = `"([^`"]+)`"").Matches[0].Groups[1].Value }
+& $py -m PyInstaller --noconfirm --clean --log-level WARN --distpath "$tmp\dist" --workpath "$tmp\work" "$root\packaging\360-reframer.spec"
 if ($LASTEXITCODE) { throw "PyInstaller failed" }
-$built = "$tmp\dist\360 Reframe"
-$out = "$root\dist\360 Reframe"
+$built = "$tmp\dist\$name"
+$out = "$root\dist\$name"
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force "$root\dist" | Out-Null
 Copy-Item -Recurse $built $out
-Write-Host "Built $out\360 Reframe.exe"
+Write-Host "Built $out\$name.exe"
 
 if (-not $NoInstaller) {
     $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
     if (-not $iscc) { Write-Host "No installer was made: Inno Setup 6 is missing. Install it with: winget install JRSoftware.InnoSetup"; exit 0 }
-    & $iscc /Qp "/DVersion=$version" "/DSource=$built" "$root\packaging\installer.iss"
+    & $iscc /Qp "/DName=$name" "/DVersion=$version" "/DSource=$built" "$root\packaging\installer.iss"
     if ($LASTEXITCODE) { throw "Inno Setup failed" }
-    Write-Host "Built $root\dist\360-Reframe-$version-setup.exe"
+    Write-Host "Built $root\dist\360-Reframer-$version-setup.exe"
 }

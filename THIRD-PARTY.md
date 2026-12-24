@@ -1,6 +1,6 @@
 # Included in the installer
 
-360 Reframe itself is under the MIT licence (see LICENSE). The installer also contains these programs and models, each under its own licence.
+360 Reframer itself is under the MIT licence (see LICENSE). The installer also contains these programs, models and typefaces, each under its own licence.
 
 | Part | What for | Licence |
 | --- | --- | --- |
@@ -18,7 +18,8 @@
 | [pywebview](https://pywebview.flowrl.com), [Python.NET](https://pythonnet.github.io) | The window | BSD 3-Clause, MIT |
 | [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) | Claude's connection | MIT |
 | [Python](https://www.python.org) | Everything | PSF |
+| [Red Hat Display, Text and Mono](https://github.com/RedHatOfficial/RedHatFont) (typefaces) | All words and numbers in the app | SIL Open Font License 1.1, the text is in `_internal/reframe360/web/red-hat-OFL.txt` |
 
 The speech model (Whisper "small", MIT licence) is downloaded from Hugging Face the first time speech is written down.
 
-Because of FFmpeg, the installer as a whole may be passed on under the conditions of the GPL 3. The source code of 360 Reframe is at https://github.com/RenderDeMartes/reframe360.
+Because of FFmpeg, the installer as a whole may be passed on under the conditions of the GPL 3. The source code of 360 Reframer is at https://github.com/RenderDeMartes/reframe360.
