@@ -1,71 +1,122 @@
-# reframe360
+<img src="reframe360/web/logo.svg" width="72" alt="">
 
-Give Claude your 360 video and get a flat one back. Claude listens to what you say, looks around the whole sphere, decides where the camera should point, and exports a 1080p MP4. If you talk about a building, it finds the building and swings to it. When you go back to talking, it comes back to you.
+# 360 Reframe
 
-Reads Insta360 `.insv` files directly. You do not need to export anything first. 360 photos (`.insp`) work too: they become a 15-second clip with a moving camera.
+Film everything, point the camera later. 360 Reframe opens the raw files of an Insta360 camera, stitches both lenses without a visible join, and turns them into normal video: you choose where to look, or the app follows people, edits the clip on its own, or lets Claude do it.
 
-## What you need
+It runs on your own computer. Your original files are never changed.
 
-- Windows with a graphics card that supports OpenGL 3.3 (an NVIDIA card also speeds up the export)
-- [FFmpeg](https://ffmpeg.org): `winget install Gyan.FFmpeg`
-- [Claude Code](https://claude.com/claude-code), signed in. Edits use your own Claude plan.
+## What it does
 
-## Use it
+- **Opens `.insv` and `.insp` files as they come from the camera.** No export from another program first. Finished 360 videos and photos (2:1) from any other camera work too.
+- **A join you do not see.** The app measures how far away things are all the way round the join and lines both lenses up there, so nothing shows twice. The cut itself moves to where it is least visible.
+- **A real 360 studio.** Look around by dragging, set a view, add slow moves, tiny planets and tunnels, change speed, leave parts out, balance the colours. The preview uses the same picture engine as the export, so what you see is what you get.
+- **Tracking.** The app finds the people in a clip and knows who holds the camera. Click on anybody, or on a car, a dog or a sign, and the view follows.
+- **Automatic edits.** One button gives you a finished vlog, a calm version, or a short with the best moments, in 16:9, 9:16 or any other shape. Works on many clips at once.
+- **Claude as your editor.** Write what you want in your own words. Claude listens to what is said, looks around the sphere, and leaves you an edit that you can still change by hand.
+- **Exports** up to 4K as H.264 or HEVC, the whole sphere as a 360 video for YouTube, pictures in full quality, and subtitles.
 
-Build `reframe360.exe` once with `powershell -ExecutionPolicy Bypass -File build.ps1` (needs Python 3.10 or newer), then double-click it.
+## Install
 
-1. Press **Choose folder** and pick the one that has your `.insv` videos or `.insp` photos.
-2. Click the clips you want, add notes if you want ("show the castle when I mention it"), and press **Reframe with Claude**.
-3. The result lands in a `reframe360` folder next to your clips. Originals are never changed.
+Run `360-Reframe-1.0.0-setup.exe`. It needs no administrator rights and brings everything along.
 
-Keep the `.lrv` files next to the `.insv` files: they make it faster for Claude to look around.
+Windows may warn about an unknown publisher, because the installer is not signed. Choose **More info**, then **Run anyway**.
 
-### From the command line
+You need Windows 10 or 11 and a graphics card with OpenGL 3.3. An NVIDIA, AMD or Intel card with a video encoder makes exports faster.
+
+The first time the app writes down what is said in a clip, it fetches a speech model (480 MB). After that it works without the internet, except for Claude.
+
+## Start
+
+1. Press **Open folder** and choose the folder with your clips. Keep the `.lrv` files next to the `.insv` files: they make looking around faster.
+2. Open a clip. The app gets it ready in the background: it lines up both lenses, finds people and listens to what is said.
+3. Press **Auto edit**, or drag in the picture and press **Enter** to use that view. Press **?** for all keys.
+4. Press **Export**. The video is saved in a folder `reframe360` next to your clips.
+
+## With Claude
+
+**In the app.** The tab *Claude* in the studio uses [Claude Code](https://claude.com/claude-code) on your computer, with your own Claude plan.
+
+**From any Claude conversation.** Press **Connect Claude** in the app, then **Connect**. From then on Claude Code knows 360 Reframe, in a terminal and in the Code tab of the Claude app. The same window shows what to copy for other programs. By hand it is one line:
 
 ```
-reframe360 auto clip.insv --notes "keep me on the left" --language es
-reframe360 export clip.insv --size 3840x2160 --mbps 80
-reframe360 export clip.insv --codec hevc --fps 30
+claude mcp add --scope user reframe360 -- "C:\...\360 Reframe\reframe360.exe" mcp
 ```
 
-### From a Claude chat
+Then ask: "Open the clip where we walk along the lake, follow the person in the red jacket and make a vertical video." If the app is open, you can watch the edit change.
 
-Add it as an MCP server, then ask for the edit in your own words:
+Claude gets the transcript and the still pictures it asks for. The video itself stays on your computer.
+
+**From your own programs.** Everything the app does is also an HTTP API on this computer. **Connect Claude** shows the address and where to find the key; `GET /api` lists every action.
+
+## Command line
+
+`reframe360.exe` in the program folder does the same without a window:
 
 ```
-claude mcp add reframe360 -- "C:\path\to\reframe360.exe" mcp
+reframe360 auto clip.insv --style highlights --aspect 9:16 --seconds 30
+reframe360 claude clip.insv --notes "show the castle when I mention it"
+reframe360 export clip.insv --size 1440 --codec hevc
+reframe360 export clip.insv --360 --size 2880
 ```
+
+`reframe360 <command> --help` lists the options.
 
 ## The edit plan
 
-Claude writes `reframe360/<clip>/plan.json`. You can change it by hand and press **Export again**.
+Every edit is a small file, `reframe360/<clip>/plan.json`. The studio, Claude and you can all change it.
 
 | Key | Meaning |
 | --- | --- |
-| `start` | second the shot begins |
-| `aim` | `me` follows whoever holds the stick; `world` stays on a place |
-| `yaw`, `pitch` | degrees, right and up |
-| `fov`, `distance` | same values and look as in Insta360 Studio |
-| `to` | where a slow pan or zoom ends |
-| `transition` | seconds to swing in, `0` for a cut |
+| `start` | Second the shot begins |
+| `aim` | `me` turns with whoever holds the stick, `world` stays on a place, `track` follows a subject (`track` names it) |
+| `yaw`, `pitch`, `roll` | Degrees: right, up, clockwise |
+| `fov` | Degrees from the top to the bottom of the picture |
+| `distance` | `0` is a plain lens, `0.8` the usual 360 look, `1` with `pitch` -90 a tiny planet |
+| `straight` | `1` keeps vertical lines straight, for buildings and rooms, `0` keeps the curved look |
+| `to`, `keys` | Where a slow move ends, or the points a free move goes through |
+| `transition` | Seconds to swing in, `0` for a cut |
+| `speed`, `skip` | Faster or slower, or left out |
+
+Next to `shots`, a plan can have `aspect` (like `9:16`) and `look` (the colours).
 
 ## How it works
 
-- Lens calibration, gyro data and rolling-shutter timing are read from the metadata in the `.insv` file.
-- A shader maps both fisheye images to the flat view, with horizon lock and rolling-shutter correction per sensor row.
-- Speech is transcribed on your computer with faster-whisper. The transcript and the still pictures Claude asks for are sent to Claude; the video file is not.
+- The lens data, gyro and shutter timing come from the file itself. The app then measures the camera's own small errors once, from your footage, and keeps the correction for all clips of that camera.
+- For the join, both lenses are compared all the way round, in several moments every second. That gives the distance of everything near the join. The pictures are bent to meet there, their brightness and colour are matched, stray light that only one lens catches is evened out, and the cut takes the path with the smallest difference.
+- One shader does the horizon lock, the rolling shutter and the view. It draws both the preview in the page and the export.
+- D-FINE recognises people and things, VitTrack follows them, YuNet finds faces, and Whisper writes down the speech. All of them run on your computer.
 
 ## Limits
 
-- Tested with the Insta360 X4 at 5.7K. Other models may store their data differently.
-- The two lenses are joined with a simple blend. Things very close to the camera can show a seam at the side where Insta360 Studio's AI stitching would hide it.
-- Claude places the camera from still pictures. Fast subjects are not tracked frame by frame.
+- Tested with the Insta360 X4 at 5.7K. Other cameras may store their data differently.
+- Where something very close covers something far away exactly at the join, each lens sees a different background. The cut goes around such places when it can.
+- Something that is hidden for a long time may have to be clicked again to be followed.
+- Windows only for now.
 
 ## Development
 
 ```
-pip install -e . pytest
-pytest
+python -m venv venv
+venv\Scripts\pip install -r requirements.txt pytest
+venv\Scripts\python -m reframe360
+venv\Scripts\python -m pytest
 ```
 
-Not affiliated with Insta360 or Anthropic. MIT license.
+`powershell -ExecutionPolicy Bypass -File build.ps1` runs the tests and builds the program and the installer into `dist` (the installer needs [Inno Setup 6](https://jrsoftware.org/isinfo.php)). You need Python 3.12 or newer, and [FFmpeg](https://ffmpeg.org) on the PATH (`winget install Gyan.FFmpeg`); the build takes FFmpeg along.
+
+The tests film a painted ball with a made-up camera, so the join can be checked against a world that is known exactly.
+
+| Where | What |
+| --- | --- |
+| `clip.py`, `insv.py`, `imu.py`, `lens.py`, `media.py` | Reading clips: files, gyro, lenses, pictures |
+| `calibrate.py`, `stitch.py` | The camera's errors, the join |
+| `gpu.py`, `look.py`, `web/sphere.glsl` | Drawing views |
+| `detect.py`, `track.py`, `attention.py` | People and things, following, where to look |
+| `plan.py`, `edit.py`, `auto.py` | The edit plan, changing it, automatic edits |
+| `render.py`, `sound.py`, `speech.py`, `spherical.py` | Export, sound, speech, the 360 tag |
+| `studio.py`, `server.py`, `jobs.py`, `library.py`, `web/` | The app: actions, web server, background work, clips, page |
+| `mcp_server.py`, `guide.py`, `claude.py`, `talk.py` | Claude: tools, instructions, the Claude tab, talking to the running app |
+| `packaging/`, `build.ps1` | Program folder and installer |
+
+MIT licence. The installer contains other programs and models, listed in [THIRD-PARTY.md](THIRD-PARTY.md). Not affiliated with Insta360 or Anthropic.

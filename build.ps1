@@ -1,15 +1,39 @@
-# Builds reframe360.exe (plus its _internal folder) into this folder.
+# Builds the app into dist: the folder "360 Reframe", which runs as it is, and the installer 360-Reframe-<version>-setup.exe (needs Inno Setup 6).
+param([switch]$NoInstaller, [switch]$NoTests)
 $ErrorActionPreference = "Stop"
+$root = $PSScriptRoot
 $tmp = Join-Path $env:TEMP "reframe360-build"
-if (-not (Test-Path "$tmp\venv")) { python -m venv "$tmp\venv" }
-& "$tmp\venv\Scripts\python.exe" -m pip install -q -r "$PSScriptRoot\requirements.txt" pyinstaller
+$py = "$tmp\venv\Scripts\python.exe"
+if (-not (Test-Path $py)) { python -m venv "$tmp\venv" }
+& $py -m pip install -q -r "$root\requirements.txt" pyinstaller pytest
 if ($LASTEXITCODE) { throw "pip failed" }
-Set-Content -Encoding ascii "$tmp\start.py" "from reframe360.__main__ import main`nmain()"
-& "$tmp\venv\Scripts\pyinstaller.exe" --noconfirm --clean --onedir --console --name reframe360 --log-level WARN `
-  --paths $PSScriptRoot --add-data "$PSScriptRoot\reframe360\app.html;reframe360" `
-  --collect-data faster_whisper --collect-all ctranslate2 --collect-submodules mcp.server --collect-submodules glcontext --copy-metadata mcp `
-  --distpath "$tmp\dist" --workpath "$tmp\work" --specpath $tmp "$tmp\start.py"
-if ($LASTEXITCODE) { throw "pyinstaller failed" }
-if (Test-Path "$PSScriptRoot\_internal") { Remove-Item -Recurse -Force "$PSScriptRoot\_internal" }
-Copy-Item -Recurse -Force "$tmp\dist\reframe360\*" $PSScriptRoot
-Write-Host "Built $PSScriptRoot\reframe360.exe"
+
+# faster-whisper brings the plain onnxruntime along. Both use the same folder, and the one for the graphics card has to win.
+& $py -c "import sys, onnxruntime; sys.exit('DmlExecutionProvider' not in onnxruntime.get_available_providers())"
+if ($LASTEXITCODE) {
+    & $py -m pip uninstall -q -y onnxruntime
+    & $py -m pip install -q --force-reinstall --no-deps onnxruntime-directml
+    if ($LASTEXITCODE) { throw "pip failed" }
+}
+if (-not $NoTests) {
+    & $py -m pytest -q "$root\tests"
+    if ($LASTEXITCODE) { throw "The tests failed" }
+}
+
+$version = (Select-String -Path "$root\reframe360\__init__.py" -Pattern '__version__ = "([^"]+)"').Matches[0].Groups[1].Value
+& $py -m PyInstaller --noconfirm --clean --log-level WARN --distpath "$tmp\dist" --workpath "$tmp\work" "$root\packaging\360-reframe.spec"
+if ($LASTEXITCODE) { throw "PyInstaller failed" }
+$built = "$tmp\dist\360 Reframe"
+$out = "$root\dist\360 Reframe"
+if (Test-Path $out) { Remove-Item -Recurse -Force $out }
+New-Item -ItemType Directory -Force "$root\dist" | Out-Null
+Copy-Item -Recurse $built $out
+Write-Host "Built $out\360 Reframe.exe"
+
+if (-not $NoInstaller) {
+    $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if (-not $iscc) { Write-Host "No installer was made: Inno Setup 6 is missing. Install it with: winget install JRSoftware.InnoSetup"; exit 0 }
+    & $iscc /Qp "/DVersion=$version" "/DSource=$built" "$root\packaging\installer.iss"
+    if ($LASTEXITCODE) { throw "Inno Setup failed" }
+    Write-Host "Built $root\dist\360-Reframe-$version-setup.exe"
+}

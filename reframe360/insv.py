@@ -1,6 +1,5 @@
 """Read the metadata trailer Insta360 cameras append to .insv/.lrv files (read-only)."""
 import struct
-import numpy as np
 
 def records(path):
     out = {}

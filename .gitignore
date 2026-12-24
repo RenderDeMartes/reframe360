@@ -1,12 +1,13 @@
 __pycache__/
 *.pyc
+.pytest_cache/
 venv/
 .venv/
 build/
 dist/
 _internal/
+*.egg-info/
 *.exe
-*.spec
 *.insv
 *.insp
 *.lrv

@@ -1,6 +1,10 @@
-numpy
-scipy
-pillow
-moderngl
-faster-whisper
-mcp>=2.2
+av>=19
+faster-whisper>=1.2
+mcp>=2.3
+moderngl>=5.12
+numpy>=2
+onnxruntime-directml; sys_platform == "win32"
+opencv-python-headless>=5
+pillow>=11
+pywebview>=6.2
+scipy>=1.14
