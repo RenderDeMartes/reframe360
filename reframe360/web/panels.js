@@ -41,7 +41,7 @@ export class Panels {
     const S = this.s;
     menu(at, [["Follow in every shot", () => S.change({ ...S.plan, shots: S.plan.shots.map(s => { const { fill, keys, to, ...x } = s; return { ...x, aim: "track", track: t.id, yaw: 0, pitch: 0 }; }) }), "target"],
       ["Rename", () => { const box = el("input", { type: "text", value: t.name, maxLength: 40, "aria-label": "Name" }), d = dialog("Rename", el("form.body", { onsubmit: async e => { e.preventDefault(); d.close(); if (box.value.trim()) { await api("rename", { path: S.path, id: t.id, name: box.value.trim() }); S.refresh(); } } }, box, el("div.foot", button("Rename", null, { cls: "go", type: "submit" })))); box.select(); }, "words"],
-      ["Stop following", async () => { await api("forget", { path: S.path, id: t.id }); S.refresh(); }, "bin"]]);
+      ["Stop following", async () => { S.view.steady = true; await S.edit("forget", { id: t.id }); S.refresh(); }, "bin"]]);
   }
 
   // --- words ---

@@ -9,7 +9,7 @@ from urllib.parse import quote
 import numpy as np
 import pytest
 
-from reframe360 import server
+from reframe360 import server, track
 from reframe360.studio import Studio
 
 
@@ -98,6 +98,23 @@ def test_keyframes_are_added_and_taken_out(page, flat):
     assert [k["yaw"] for k in left["keys"]] == [60] and left["yaw"] == 60
     assert "keys" not in page.do("drop_key", path=path, plan={"shots": [left]}, shot=0, key=0)[1]["plan"]["shots"][0]
     assert page.do("drop_key", path=path, plan=plan, shot=0, key=7) == (400, "there is no such keyframe")
+
+
+def test_an_edit_can_be_saved_when_its_subject_is_gone(page, flat):
+    """Shots of a deleted subject keep their view. Undo may bring them back as they were, and that must not stop the edit from being saved."""
+    path, t = str(flat.path), np.arange(0, flat.frames, 5.0)
+    track.save(flat, track.Track("dog-1", "Dog", "dog", np.stack([t, 0 * t + 70, 0 * t - 10, 0 * t + 20, 0 * t + 20, 0 * t + 1], 1)))
+    old = {"shots": [{"start": 0, "aim": "world"}, {"start": 1, "aim": "track", "track": "dog-1", "fov": 60}]}
+    view = lambda plan: np.frombuffer(page.do("solve", path=path, plan=plan)[1], "<f4").reshape(2, flat.frames, -1)[1][flat.frame(1)]
+    before = view(old)
+    assert before[:2] == pytest.approx([70, -10], abs=1)
+    new = page.do("forget", path=path, id="dog-1", plan=old)[1]["plan"]
+    assert new["shots"][1]["aim"] != "track" and "track" not in new["shots"][1] and view(new) == pytest.approx(before, abs=0.1)
+    assert page.do("save", path=path, plan=new)[0] == 200
+    code, text = page.do("save", path=path, plan=old)
+    assert code == 400 and "dog-1" in text                                     # a program that names a wrong subject is told so
+    code, saved = page.do("save", path=path, plan=old, mend=True)
+    assert code == 200 and saved["plan"]["shots"][1]["aim"] != "track" and view(saved["plan"]) == pytest.approx(view(old), abs=0.01)
 
 
 def test_a_folder_is_listed_with_its_clips(page, flat, camera):

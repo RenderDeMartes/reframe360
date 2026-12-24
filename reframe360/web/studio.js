@@ -130,7 +130,7 @@ export class Studio {
   }
   async saving() {
     this.unsaved = false;
-    try { const text = JSON.stringify((await api("save", { path: this.path, plan: this.plan })).plan); this.saved = text; if (!this.gone) this.info.saved = true; } catch (e) { say("The edit could not be saved: " + e.message, "bad"); }
+    try { const text = JSON.stringify((await api("save", { path: this.path, plan: this.plan, mend: true })).plan); this.saved = text; if (!this.gone) this.info.saved = true; } catch (e) { say("The edit could not be saved: " + e.message, "bad"); }
   }
   async edit(name, args, group) { const { plan } = await api(name, { path: this.path, plan: this.plan, ...args }); if (!this.gone) this.change(plan, group); return plan; }
   local(i, change, group) { const shots = this.plan.shots.map((s, k) => { if (k !== i) return s; const n = { ...s, ...change }; for (const x in n) if (n[x] === undefined) delete n[x]; return n; }); this.change({ ...this.plan, shots }, group); }

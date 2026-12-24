@@ -292,3 +292,22 @@ def aim(clip, plan, i, t, to, track=None, follow=None):
         s.update(local(clip, s, t, now, follow))
     _tidy(s)
     return plan
+
+
+def without(clip, plan, id, follow=None):
+    """A plan that can do without subject `id`, before its track is deleted: its shots begin with the same view and no longer follow it."""
+    for i, s in enumerate(plan["shots"]):
+        if s.get("aim") == "track" and s.get("track") == id:
+            plan = aim(clip, plan, i, s["start"], "world" if clip.flat else "me", follow=follow)
+    return plan
+
+
+def mended(clip, plan, tracks):
+    """The plan without subjects that are gone already. Their shots look ahead from the camera, as the preview shows them (plan.Follow.base)."""
+    plan = copy.deepcopy(plan)
+    for s in plan["shots"]:
+        if s["aim"] == "track" and s.get("track") not in tracks:
+            s["aim"] = "world" if clip.flat else "me"
+            for k in ("track", "fill", "smooth"):
+                s.pop(k, None)
+    return plan

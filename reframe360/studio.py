@@ -272,10 +272,11 @@ class Studio:
         return dict(plan=P.load_or_start(c), saved=P.path(c).is_file(), format=P.FORMAT)
 
     @action
-    def save(self, path, plan):
-        """Checks an edit plan and saves it. An open studio shows it at once."""
+    def save(self, path, plan, mend=False):
+        """Checks an edit plan and saves it. An open studio shows it at once. mend: shots that follow a deleted subject are no reason to refuse it, they look ahead."""
         c = self.clip(path)
-        return dict(plan=P.save(c, plan, track.load_all(c)))
+        tracks = track.load_all(c)
+        return dict(plan=P.save(c, edit.mended(c, P.validate(plan, c.duration), tracks) if mend else plan, tracks))
 
     @action
     def earlier(self, path):
@@ -376,10 +377,13 @@ class Studio:
         return {}
 
     @action
-    def forget(self, path, id):
-        """Deletes the track of a subject. Shots that use it follow the front lens from then on."""
-        track.remove(self.clip(path), id)
-        return {}
+    def forget(self, path, id, plan=None):
+        """Deletes the track of a subject. Shots that use it look ahead from then on. plan: an edit in which they keep their view instead. -> {plan}, not saved"""
+        c = self.clip(path)
+        if plan:
+            plan = edit.without(c, plan, id, self.follow(c))
+        track.remove(c, id)
+        return dict(plan=plan)
 
     # --- automatic things ---
     @action
