@@ -40,7 +40,7 @@ def main(port=8360, view="window", clip=None):
     studio = Studio()
     web = server.start(port, studio)
     base = f"http://127.0.0.1:{web.server_port}/"
-    settings.update(running=dict(port=web.server_port, pid=os.getpid()))
+    settings.update(running=dict(port=web.server_port, pid=os.getpid()), token=studio.token)
     threading.Thread(target=web.serve_forever, daemon=True, name="web").start()
     print(f"{NAME} is running at {base}", flush=True)
     try:
