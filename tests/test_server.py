@@ -94,6 +94,8 @@ def test_keyframes_are_added_and_taken_out(page, flat):
     assert [(k["t"], k["yaw"]) for k in keys] == [(0, 0), (1, 60)]
     way = np.frombuffer(page.do("solve", path=path, plan=plan)[1], "<f4").reshape(2, flat.frames, -1)[1][:, 0]
     assert way[0] == 0 and 25 < way[flat.frame(0.5)] < 35 and abs(way[-1] - 60) < 0.1
+    late = page.do("move_key", path=path, plan=plan, shot=0, key=0, t=0.5)[1]
+    assert late["t"] == pytest.approx(0.5, abs=0.02) and [k["t"] for k in late["plan"]["shots"][0]["keys"]] == [late["t"], 1]
     left = page.do("drop_key", path=path, plan=plan, shot=0, key=0)[1]["plan"]["shots"][0]
     assert [k["yaw"] for k in left["keys"]] == [60] and left["yaw"] == 60
     assert "keys" not in page.do("drop_key", path=path, plan={"shots": [left]}, shot=0, key=0)[1]["plan"]["shots"][0]

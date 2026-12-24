@@ -62,9 +62,9 @@ export class Timeline {
       const i = +grip.dataset.i; grip.classList.add("held"); this.s.seek(this.s.plan.shots[i].start);
       drag(x => { const t = this.stick(this.at(x), i); this.s.move(i, t); this.s.seek(t); });
     } else if (dot) {
-      const { i, k } = dot.dataset, first = this.s.plan.shots[i].keys[k].t; this.s.goMark(+i, +k);
+      const { i, k } = dot.dataset, from = this.s.plan, first = from.shots[i].keys[k].t, held = this.at(e); this.s.goMark(+i, +k);
       let moved = false;
-      drag(x => { const t = this.at(x); if (!moved && Math.abs(t - first) * this.px < 4) return; moved = true; this.s.moveKey(+i, +k, t); });
+      drag(x => { const by = this.at(x) - held; if (!moved && Math.abs(by) * this.px < 4) return; moved = true; this.s.moveKey(from, +i, +k, first + by); });
     } else { this.s.seek(this.at(e)); drag(x => this.s.seek(this.at(x))); }
     e.preventDefault();
   }
@@ -77,15 +77,16 @@ export class Timeline {
   // --- drawing ---
   render() {
     const { info, plan, tracks, transcript } = this.s; if (!info || !plan) return;
-    const x = t => t * this.px + PAD + "px", now = this.s.shot;
+    const x = t => t * this.px + PAD + "px", now = this.s.shot, marks = plan.shots.map((_, i) => this.s.marks(i));
+    const two = plan.shots.map((s, i) => i > 0 && marks[i][0]?.t < s.start + .008 && marks[i - 1].at(-1)?.t > s.start - 1.6 / info.fps);      // a keyframe on either side of this cut: next to each other
     this.shots.replaceChildren(...plan.shots.flatMap((s, i) => {
-      const end = this.s.end(i), w = (end - s.start) * this.px - 2, swing = i ? Math.min(s.transition ?? 1.2, end - s.start) : 0;
+      const end = this.s.end(i), w = (end - s.start) * this.px - 2, [from, long] = this.s.swing(i);
       const b = el("button.sh" + (s.skip ? ".gone" : ""), { type: "button", tabIndex: -1, data: { i }, "aria-current": i === now, title: s.why || "", style: { left: x(s.start), width: Math.max(w, 3) + "px", "--mark": MARK[s.aim || "me"] } },
         el("i.strip"),
-        swing > 0 && el("i.in-swing", { style: { width: Math.min(swing * this.px, w) + "px" } }),
+        from + long > s.start && el("i.in-swing", { style: { left: (from - s.start) * this.px + "px", width: (from + long > end ? long * this.px : Math.min(long * this.px, w + (s.start - from) * this.px)) + "px" } }),      // it goes on across a cut
         w > 22 && el("span.txt", el("b", i + 1), w > 60 && el("span", this.s.aimName(s)), w > 230 && s.why && el("span.dim", s.why)),
         (s.speed ?? 1) !== 1 && !s.skip && w > 30 && el("span.badge", s.speed + "×"), s.skip && w > 60 && el("span.badge", "left out"));
-      return [b, i > 0 && el("i.grip", { data: { i }, title: "Drag to move the cut", style: { left: x(s.start) } }), ...this.s.marks(i).map(({ n, t }) => el("button.dot", { type: "button", tabIndex: -1, data: { i, k: n }, title: "Keyframe. Drag it in time, right-click to remove it.", style: { left: x(t) } }))].filter(Boolean);
+      return [b, i > 0 && el("i.grip", { data: { i }, title: "Drag to move the cut", style: { left: x(s.start) } }), ...marks[i].map(({ n, t }, k, all) => el("button.dot" + (!k && two[i] ? ".right" : k === all.length - 1 && two[i + 1] ? ".left" : ""), { type: "button", tabIndex: -1, data: { i, k: n }, title: "Keyframe. Drag it in time, right-click to remove it.", style: { left: x(t) } }))].filter(Boolean);
     }));
     this.words.replaceChildren(...(transcript || []).map((s, i) => el("span", { title: s.text, style: { left: x(s.start), "max-width": ((transcript[i + 1]?.start ?? info.seconds) - s.start) * this.px + "px" } }, s.text)));
     this.follow.replaceChildren(...tracks.slice(0, 4).flatMap((t, row) => runs(t.points).map(([a, b]) => el("i", { title: t.name, style: { left: x(a), width: Math.max((b - a) * this.px, 2) + "px", top: row * 6 + "px" } }))));

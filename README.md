@@ -79,7 +79,7 @@ Every edit is a small file, `reframe360/<clip>/plan.json`. The studio, Claude an
 | `distance` | `0` is a plain lens, `0.8` the usual 360 look, `1` with `pitch` -90 a tiny planet |
 | `straight` | `1` keeps vertical lines straight, for buildings and rooms, `0` keeps the curved look |
 | `to`, `keys` | Where a slow move ends, or the keyframes the camera goes through |
-| `transition` | Seconds to swing in, `0` for a cut |
+| `transition` | Seconds to swing in, `0` for a cut. `goes_on`, after a cut in the middle of a swing: `true` if the swing goes on in this shot |
 | `speed`, `skip` | Faster or slower, or left out |
 
 Next to `shots`, a plan can have `aspect` (like `9:16`) and `look` (the colours).

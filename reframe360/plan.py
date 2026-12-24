@@ -27,6 +27,7 @@ FORMAT = """{
   "to": optional {"yaw","pitch","roll","fov","distance","straight"} reached at the end of the shot, for a slow pan, tilt or push-in,
   "keys": optional keyframes, a list of {"t": clip seconds inside the shot, and any of the same six values}: the camera starts with the shot's own values and moves from one keyframe to the next,
   "transition": seconds spent swinging in from the previous shot, starting at "start" (default 1.2; 0 = hard cut),
+  "goes_on": only where a shot was cut in two: a swing into the first part that is not over yet keeps its pace, and either goes on in this shot (true) or makes way for this shot's own "transition" (false),
   "smooth": 0-3 s, how lazily "me" and "track" follow (default 0.5),
   "fill": optional 0.05-0.95, only with "track": zoom by itself so that the subject fills this part of the picture height,
   "lean": 0-1 (default 0 = level horizon; 1 = the picture banks with the camera, for action),
@@ -69,7 +70,7 @@ def validate(plan, duration, tracks=None):
     out = []
     for i, s in enumerate(shots):
         where = f"shot {i}"
-        bad = set(s) - set(DEF) - {"start", "to", "why", "keys", "track", "fill", "skip"}
+        bad = set(s) - set(DEF) - {"start", "to", "why", "keys", "track", "fill", "skip", "goes_on"}
         if bad:
             raise ValueError(f"{where}: unknown keys {sorted(bad)}")
         s = {**DEF, **s}
@@ -98,9 +99,13 @@ def validate(plan, duration, tracks=None):
             _range(k, LIMITS, where)
         if keys:
             s["keys"] = sorted(keys, key=lambda k: k["t"])
+        if not isinstance(s.get("goes_on", False), bool):
+            raise ValueError(f"{where}: goes_on must be true or false")
         for k in ("to", "keys", "skip"):
             if k in s and not s[k]:
                 del s[k]
+        if i == 0:
+            s.pop("goes_on", None)
         out.append(s)
     if all(s.get("skip") for s in out):
         raise ValueError("every shot is skipped, nothing would be left")
@@ -118,7 +123,7 @@ def validate(plan, duration, tracks=None):
 
 def brief(plan):
     """The same plan without the values that are the default anyway, in the order people think of them."""
-    order = ["start", "aim", "track", "yaw", "pitch", "roll", "fov", "distance", "straight", "to", "keys", "transition", "smooth", "fill", "lean", "speed", "skip", "why"]
+    order = ["start", "aim", "track", "yaw", "pitch", "roll", "fov", "distance", "straight", "to", "keys", "transition", "goes_on", "smooth", "fill", "lean", "speed", "skip", "why"]
     return {"shots": [{k: s[k] for k in order if k in s and (k in ("start", "aim") or s[k] != DEF.get(k))} for s in plan["shots"]], **{k: v for k, v in plan.items() if k != "shots" and v}}
 
 
@@ -207,6 +212,25 @@ def view(yaw=0.0, pitch=0.0, roll=0.0, fov=80.0, distance=0.8, straight=0.0):
     return dict(turn=turn(yaw, pitch, roll), fov=float(fov), distance=float(distance), straight=float(straight))
 
 
+def goes_on(shot):
+    """Does the swing into the shot before this one go on in it, as if there were no cut?"""
+    return bool(shot.get("goes_on")) and not shot.get("transition", DEF["transition"])
+
+
+def swing(shots, i, duration):
+    """The swing at the beginning of shot i, or the one that still goes on there. -> (first and last shot it goes across, the second it begins, how many seconds it takes)"""
+    a = b = i
+    while a and goes_on(shots[a]):
+        a -= 1
+    while b + 1 < len(shots) and goes_on(shots[b + 1]):
+        b += 1
+    begin, after = shots[a]["start"], shots[b + 1] if b + 1 < len(shots) else None
+    long = shots[a].get("transition", DEF["transition"]) if a else 0.0
+    if not (after and "goes_on" in after):               # the camera arrives before its shot is over, unless somebody cut in between
+        long = min(long, (after["start"] if after else duration) - begin)
+    return a, b, begin, long
+
+
 def solve(clip, plan, tracks=None, follow=None):
     """-> Path. tracks: {id: track.Track}, read from the clip's work folder unless given. follow: a Follow to use again."""
     shots = validate(plan, clip.duration)["shots"]
@@ -236,26 +260,39 @@ def solve(clip, plan, tracks=None, follow=None):
         v["pitch"] = np.clip(v["pitch"], -90, 90)
         return np.stack([v[n] for n in POSE], 1)
 
+    def joined(*parts):
+        """One way after the other, with no full turn in between."""
+        parts = [p for p in parts if len(p)]
+        for p, q in zip(parts, parts[1:]):
+            q[:, 0] += 360 * np.round((p[-1, 0] - q[0, 0]) / 360)
+        return np.concatenate(parts)
+
     out, own = np.zeros((clip.frames, len(POSE))), np.zeros((clip.frames, len(POSE)))
-    for i, s in enumerate(shots):
-        a, b = clip.frame(s["start"]), clip.frames if i == len(shots) - 1 else clip.frame(ends[i])
-        idx = np.arange(a, b)
-        if not len(idx):
+    edge = [clip.frame(s["start"]) for s in shots] + [clip.frames]
+    i, last, ahead = 0, -1, out[:0]                      # ahead: where the camera would have gone if there had been no cut in the middle of its swing
+    while last + 1 < len(shots):
+        i = last + 1
+        _, last, begin, d = swing(shots, i, clip.duration)
+        a, b = edge[i], edge[last + 1]
+        if b <= a:
             continue
-        cur = own[idx] = pose(s, ends[i], idx)
-        d = min(s["transition"], ends[i] - s["start"])
+        for n in range(i, last + 1):
+            if edge[n + 1] > edge[n]:
+                own[edge[n]:edge[n + 1]] = pose(shots[n], ends[n], np.arange(edge[n], edge[n + 1]))
+        cur = joined(*(own[edge[n]:edge[n + 1]].copy() for n in range(i, last + 1)))
         if i and d > 0 and a:
-            n = min(len(idx), int(round(d * clip.fps)) + 1)
-            j = idx[:n]
-            prev = pose(shots[i - 1], ends[i - 1], j)
+            n = min(int(round(d * clip.fps)) + 1, b - a if begin + d < ends[last] + 1e-6 else clip.frames - a)
+            if a + n > b:
+                cur = joined(cur, pose(shots[last], ends[last], np.arange(b, a + n)))
+            prev = joined(ahead[:n], pose(shots[i - 1], ends[i - 1], np.arange(a + len(ahead[:n]), a + n)))
             # keep going from where the previous frame ended, the short way round
             prev[:, 0] += 360 * np.round((out[a - 1, 0] - prev[0, 0]) / 360)
-            k = ease((t[j] - s["start"]) / d)[:, None]
+            k = ease((t[a:a + n] - begin) / d)[:, None]
             near = 360 * np.round((prev[n - 1, 0] - cur[n - 1, 0]) / 360)
             rush = {w: np.abs(np.diff(prev[:, 0] * (1 - k[:, 0]) + (cur[:n, 0] + near + w) * k[:, 0])).max(initial=0) for w in (0, -360, 360)}
             cur[:, 0] += near + min(rush, key=lambda w: rush[w] * (1.3 if w else 1))      # the other way, if what was followed runs off so fast that it is clearly calmer
             cur[:n] = prev * (1 - k) + cur[:n] * k
-        out[idx] = cur
+        out[a:b], ahead = cur[:b - a], cur[b - a:]
     return Path(out, own)
 
 
@@ -286,11 +323,12 @@ def moments(clip, plan, most=16):
     """Seconds worth a look: where every shot has arrived, and if there is room, where the moving ones end."""
     shots = [s for s in validate(plan, clip.duration)["shots"]]
     first, last = [], []
-    for s, stop in zip(shots, [s["start"] for s in shots[1:]] + [clip.duration]):
+    for i, (s, stop) in enumerate(zip(shots, [s["start"] for s in shots[1:]] + [clip.duration])):
         if s.get("skip"):
             continue
-        long = stop - s["start"]
-        first.append(s["start"] + min(s["transition"] + 0.3, 0.6 * long))
+        long, (_, _, begin, d) = stop - s["start"], swing(shots, i, clip.duration)
+        arrives = max(d - (s["start"] - begin), 0) if goes_on(s) else s["transition"]
+        first.append(s["start"] + min(arrives + 0.3, 0.6 * long))
         if (s.get("to") or s.get("keys")) and long > 3:
             last.append(stop - 0.3)
     if len(first) > most:
@@ -319,18 +357,20 @@ def doubts(clip, plan, follow=None, heard=None):
             if lost:
                 out.append(f"{start:.1f}-{end:.1f} s is left out although something is said there: \"{' '.join(lost[:14])}{' ...' if len(lost) > 14 else ''}\"")
             continue
-        swing = min(s["transition"], long) if before else 0.0
+        _, last, begin, d = swing(shots, i, clip.duration)
+        turns = min(max(d - (start - begin), 0.0), long)                       # how long this shot swings
+        whole = 0.0 if goes_on(s) else min(d, ends[last] - begin)              # the swing that begins here, across cuts too
         if long < 1.5 and len(shots) > 1:
             out.append(f"the shot {at} lasts only {long:.1f} s")
-        elif swing > 0.75 * long:
-            out.append(f"the shot {at} is {long:.1f} s long and swings for {swing:.1f} s of that, so the picture never rests")
-        a, b, m = clip.frame(start), max(clip.frame(end), 1), clip.frame(start + swing)
-        top = speed[a:m].max(initial=0) if swing and not before.get("skip") else 0
-        turned = speed[a:m].sum() / clip.fps
+        elif turns > 0.75 * long and not (i + 1 < len(shots) and goes_on(shots[i + 1])):
+            out.append(f"the shot {at} is {long:.1f} s long and swings for {turns:.1f} s of that, so the picture never rests")
+        a, b, m = clip.frame(start), max(clip.frame(end), 1), clip.frame(start + turns)
+        turning = speed[a:clip.frame(start + whole)] if whole and not before.get("skip") else speed[:0]
+        top, turned = turning.max(initial=0), turning.sum() / clip.fps
         if top > 125 and turned > 25:
             calm = max(turned / 60, 1.5)
-            if calm > swing:
-                out.append(f"the swing {at} turns {turned:.0f} degrees in {swing:.1f} s; {calm:.1f} s would be calmer")
+            if calm > whole:
+                out.append(f"the swing {at} turns {turned:.0f} degrees in {whole:.1f} s; {calm:.1f} s would be calmer")
             else:
                 out.append(f"the swing {at} gets fast, up to {top:.0f} degrees a second, because what it follows turns quickly just then; start it a little earlier or later, or cut")
         keys = s.get("keys") or []

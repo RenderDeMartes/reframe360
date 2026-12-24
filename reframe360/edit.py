@@ -17,6 +17,11 @@ def end_of(plan, i, duration):
     return plan["shots"][i + 1]["start"] if i + 1 < len(plan["shots"]) else duration
 
 
+def _last(end, fps):
+    """Second of the last picture of a shot that goes on until `end`."""
+    return (round(end * fps) - 1) / fps
+
+
 def _near(yaw, to):
     return yaw + 360 * round((to - yaw) / 360)
 
@@ -40,7 +45,7 @@ def _tidy(shot):
     """Short numbers, and nothing written down that is the default anyway."""
     for k, v in list(shot.items()):
         if isinstance(v, float):
-            shot[k] = round(v, 3 if k == "start" else 2)
+            shot[k] = round(v, 3 if k in ("start", "transition") else 2)
         if k in P.DEF and k not in ("aim", "yaw", "pitch", "fov") and shot[k] == P.DEF[k]:
             del shot[k]
     for part in [shot.get("to") or {}, *(shot.get("keys") or [])]:
@@ -78,11 +83,45 @@ def _steer(yaw, was, before, after, on):
     return yaw, 0 if after is None or (close and abs(after - b) > 180) else _near(after, yaw) - after
 
 
+def _shown(clip, shot, t, own, follow):
+    """What a shot shows at second t, as one of its keyframes. own: what every frame of the clip shows (Path.own)."""
+    s, f = {**P.DEF, **shot}, clip.frame(t)
+    y, p = (0.0, 0.0) if s["aim"] == "world" else (float(a[f]) for a in follow.base(s)[:2])
+    v = dict(zip(P.POSE, own[f].tolist()))
+    v.update(t=t, yaw=v["yaw"] - y, pitch=v["pitch"] - p, roll=v["roll"] + s["lean"] * float(follow.lean()[f]))
+    if s.get("fill"):
+        del v["fov"]
+    return v
+
+
+def _hold(clip, plan, i, follow, own=None, moving=None):
+    """Shot i gets a keyframe at each cut that its camera only passes, on its way from or to a keyframe on the other side.
+
+    Whatever changes inside the shot then leaves the picture at the cut where it is. The camera still does not stop there.
+    moving: a keyframe that is about to leave its place."""
+    s, end = plan["shots"][i], end_of(plan, i, clip.duration)
+    keys, last, new = s.get("keys") or [], _last(end, clip.fps), []
+    if not keys:
+        return
+    late = [k for k in keys if abs(k["t"] - end) < NEAR]  # nobody gets to see the very end, only the last picture before it
+    for t, passes in ((s["start"], keys[0]["t"] < s["start"] - NEAR), (last, keys[-1]["t"] > end + NEAR)):
+        here = [k for k in keys if abs(k["t"] - t) <= 0.6 / clip.fps] + (late if t == last else [])
+        if passes and len(here) == 1 and here[0] is moving:
+            new.append({**moving, "t": t})
+        elif passes and (not here or here == late):
+            own = P.solve(clip, plan, follow=follow).own if own is None else own
+            shown = _shown(clip, s, t, own, follow)
+            here[0].update(shown) if here else new.append(shown)
+    for k in late:
+        k["t"] = last
+    s["keys"] = sorted(keys + new, key=lambda k: k["t"])
+
+
 def _set_key(shot, t, view, end, fps):
     """Gives a shot a keyframe at second t, or changes the one it has there."""
     own, to, keys = _view({**P.DEF, **shot}), shot.pop("to", None), shot.get("keys") or []
     if not keys and (to or not _same(own, view)):        # the first one: the camera comes from the view the shot has now, and a slow move keeps its end
-        keys = [{"t": shot["start"], **own}] + ([{"t": round(end * fps - 1) / fps, **own, **to}] if to else [])
+        keys = [{"t": shot["start"], **own}] + ([{"t": _last(end, fps), **own, **to}] if to else [])
     waits, new, gap = not keys or _waits(shot, keys[0]), {"t": t, **view}, 0.6 / fps
     way = [k for k in ([] if waits else [{"t": shot["start"], **own}]) + keys if "yaw" in k]
     if way:
@@ -112,10 +151,13 @@ def frame(clip, plan, t, pose, where="auto", follow=None):
     if "fov" in new and s.get("fill") and abs(new["fov"] - P.solve(clip, plan, follow=follow).own[clip.frame(t), P.POSE.index("fov")]) > 0.5:
         del s["fill"]                                    # zoomed by hand: the automatic zoom would undo it
     if where == "key":
+        own = None
         if len(new) < len(P.POSE):                       # a keyframe is a whole view: the rest of it is what the shot shows there now
-            new = {**local(clip, s, t, dict(zip(P.POSE, P.solve(clip, plan, follow=follow).own[clip.frame(t)].tolist())), follow), **new}
+            own = P.solve(clip, plan, follow=follow).own
+            new = {**local(clip, s, t, dict(zip(P.POSE, own[clip.frame(t)].tolist())), follow), **new}
         if s.get("fill"):
             new.pop("fov")
+        _hold(clip, plan, i, follow, own)
         _set_key(s, t, new, end, clip.fps)
     elif where == "end":
         if "yaw" in new:
@@ -145,8 +187,10 @@ def split(clip, plan, t, pose=None, aim=None, track=None, follow=None):
     old, end = plan["shots"][i], end_of(plan, i, clip.duration)
     if t - old["start"] < 2 / clip.fps or end - t < 2 / clip.fps:
         raise ValueError("there is already a cut here")
-    if old.get("keys") and old.get("to"):
-        old["keys"].append({"t": end, **old.pop("to")})
+    first, _, _, long = P.swing(plan["shots"], i, clip.duration)
+    if old.get("to"):                                    # said with keyframes, so that both parts can keep the whole way
+        own = {} if old.get("keys") else _view({**P.DEF, **old})
+        old["keys"] = (old.get("keys") or [{"t": old["start"], **own}]) + [{"t": end, **own, **old.pop("to")}]
     new = copy.deepcopy(old)
     new.pop("why", None)
     new["start"] = t
@@ -156,7 +200,6 @@ def split(clip, plan, t, pose=None, aim=None, track=None, follow=None):
         if track:
             new["track"] = track
     now = dict(zip(P.POSE, P.solve(clip, plan, follow=follow).own[clip.frame(t)].tolist()))
-    there = local(clip, old, t, now, follow)
     if old.get("keys"):                                  # both parts keep the whole way, unless nothing moves in one of them
         if new["keys"][-1]["t"] <= t:
             del new["keys"]
@@ -165,13 +208,19 @@ def split(clip, plan, t, pose=None, aim=None, track=None, follow=None):
             new["keys"] = [{"t": old["start"], **late}] * bool(late) + new["keys"]
         if old["keys"][0]["t"] >= t and _same({**P.DEF, **old}, {n: v for k in old["keys"][::-1] for n, v in _view(k).items()}):
             del old["keys"]
-    elif old.get("to"):
-        old["to"] = {k: there[k] for k in old["to"]}
     if pose or aim:
-        new.pop("keys", None), new.pop("to", None)
+        new.pop("keys", None)
     new.update(local(clip, new, t, {**now, **(pose or {})}, follow))
     new["transition"] = P.DEF["transition"] if pose else 0.0
-    _tidy(old), _tidy(new)
+    new.pop("goes_on", None)
+    if pose and i + 1 < len(plan["shots"]):              # what comes next does not go on from this new view
+        plan["shots"][i + 1].pop("goes_on", None)
+    if first:                                            # a cut does not hurry the camera: if it is still swinging, it goes on here, or from there to the new view
+        new["goes_on"] = not pose
+        if pose:                                         # it was in a hurry already, because its shot is short: just as much as before
+            plan["shots"][first]["transition"] = min(long, plan["shots"][first].get("transition", P.DEF["transition"]))
+    for s in (old, new, plan["shots"][first]):
+        _tidy(s)
     plan["shots"].insert(i + 1, new)
     return plan
 
@@ -182,29 +231,66 @@ def remove(plan, i):
     if len(plan["shots"]) < 2:
         raise ValueError("this is the only shot")
     gone = plan["shots"].pop(i)
+    after = plan["shots"][i] if i < len(plan["shots"]) else {}
     if i == 0:
-        plan["shots"][0]["start"] = 0
-        plan["shots"][0].pop("transition", None)
-        for k in plan["shots"][0].get("keys") or []:
+        after["start"] = 0
+        after.pop("transition", None), after.pop("goes_on", None)
+        for k in after.get("keys") or []:
             k["t"] = max(k["t"], gone["start"])
+    elif "goes_on" in after:
+        if P.goes_on(after) and not P.goes_on(gone):     # the beginning of the swing is gone: the camera swings into what is left
+            after.update(transition=gone.get("transition", P.DEF["transition"]), goes_on=False)
+        if "goes_on" not in gone:
+            del after["goes_on"]
+        _tidy(after)
     return plan
 
 
-def drop_key(clip, plan, i, k):
-    """Takes keyframe number k out of shot i. Without any keyframes the shot stands still."""
-    plan = copy.deepcopy(plan)
-    s, end = plan["shots"][i], end_of(plan, i, clip.duration)
-    keys = s.get("keys") or []
+def _visible(shot, end):
+    """The keyframes of a shot that are not on the other side of a cut."""
+    return [k for k in shot.get("keys") or [] if shot["start"] - NEAR < k["t"] < end + NEAR]
+
+
+def _find_key(plan, i, k):
+    keys = plan["shots"][i].get("keys") or []
     if not 0 <= k < len(keys):
         raise ValueError("there is no such keyframe")
-    gone = keys.pop(k)
-    left = [x for x in keys if s["start"] - NEAR < x["t"] < end + NEAR]
-    if k == 0 and _waits(s, gone):                       # nobody sees where the shot itself looks: it now waits for the next one
+    return keys[k]
+
+
+def drop_key(clip, plan, i, k, follow=None):
+    """Takes keyframe number k out of shot i. Without any keyframes the shot stands still."""
+    plan = copy.deepcopy(plan)
+    s, end, gone = plan["shots"][i], end_of(plan, i, clip.duration), _find_key(plan, i, k)
+    had = s["keys"]
+    _hold(clip, plan, i, follow or P.Follow(clip))
+    s["keys"] = [x for x in s["keys"] if x is not gone]
+    left, start, last = _visible(s, end), s["start"], _last(end, clip.fps)
+    still = not any(a["t"] < last - NEAR and b["t"] > start + NEAR for a, b in zip(s["keys"], s["keys"][1:]))
+    alone = still and not any(x is y for x in left for y in had)       # nobody made the one that is left: it is only what the shot shows at the cut
+    if (k == 0 and _waits(s, gone)) or (alone and left):               # nobody sees where the shot itself looks: it now waits for the next one
         s.update(_view(left[0] if left else gone))
-    if not left:
+    if not left or alone:
         del s["keys"]
     _tidy(s)
     return plan
+
+
+def move_key(clip, plan, i, k, t, follow=None):
+    """Keyframe number k of shot i happens at second t instead, as far as those next to it leave room. -> (plan, that second)"""
+    plan = copy.deepcopy(plan)
+    s, end, key = plan["shots"][i], end_of(plan, i, clip.duration), _find_key(plan, i, k)
+    _hold(clip, plan, i, follow or P.Follow(clip), moving=key)
+    was, fps = key["t"], clip.fps                        # always on a whole picture, two away from the next one: so each of them is really shown
+    low = max([s["start"], *(np.ceil(x["t"] * fps + 1.99) / fps for x in s["keys"] if x["t"] < was - NEAR)])
+    high = min([_last(end, fps), *(np.floor(x["t"] * fps - 1.99) / fps for x in s["keys"] if x["t"] > was + NEAR)])
+    if low <= high:
+        key["t"] = round(float(np.clip(round(t * fps) / fps, low, high)), 3)
+    if k == 0 and was < s["start"] + NEAR:               # the shot still shows it from its beginning on
+        s.update(_view(key))
+    s["keys"] = sorted([x for x in s["keys"] if x is key or abs(x["t"] - key["t"]) > 0.6 / fps], key=lambda x: x["t"])
+    _tidy(s)
+    return plan, key["t"]
 
 
 def skip(clip, plan, a, b, out=True, follow=None):
@@ -232,27 +318,12 @@ def move(clip, plan, i, start):
     return plan
 
 
-def _inside(clip, shot, end, own, follow):
-    """The keyframes of a shot, with what it shows at its first and last moment in place of those on the other side of a cut. None if it stands still.
-
-    own: what every frame of the clip shows (Path.own)."""
-    s, keys = {**P.DEF, **shot}, shot["keys"]
-    y, p = (np.zeros(clip.frames),) * 2 if s["aim"] == "world" else follow.base(s)[:2]
-
-    def here(f, t):
-        v = dict(zip(P.POSE, own[f].tolist()))
-        v.update(yaw=v["yaw"] - float(y[f]), pitch=v["pitch"] - float(p[f]), roll=v["roll"] + s["lean"] * float(follow.lean()[f]))
-        return {"t": t, **{n: x for n, x in v.items() if any(n in k for k in keys)}}
-
-    out, last = [k for k in keys if s["start"] - NEAR < k["t"] < end + NEAR], end - 1 / clip.fps
-    before, after = keys[0]["t"] < s["start"] - NEAR, keys[-1]["t"] > end + NEAR
-    if not out and not (before and after):
-        return []
-    if before and not (out and out[0]["t"] < s["start"] + NEAR):
-        out.insert(0, here(clip.frame(s["start"]), s["start"]))
-    if after and out[-1]["t"] < last - NEAR:
-        out.append(here(clip.frame(end) - 1, last))
-    return out
+def _inside(clip, plan, i, own, follow):
+    """The keyframes of shot i, with what it shows at its first and last moment in place of those on the other side of a cut. None if it stands still."""
+    s, had = plan["shots"][i], plan["shots"][i]["keys"]
+    _hold(clip, plan, i, follow, own)
+    out = _visible(s, end_of(plan, i, clip.duration))
+    return out if len(out) > 1 or any(x is y for x in out for y in had) or (out and not _waits(s, out[0])) else []
 
 
 def aim(clip, plan, i, t, to, track=None, follow=None):
@@ -263,7 +334,7 @@ def aim(clip, plan, i, t, to, track=None, follow=None):
     plan = copy.deepcopy(plan)
     s, end = plan["shots"][i], end_of(plan, i, clip.duration)
     if s.get("keys") and to != "track":
-        s["keys"] = _inside(clip, s, end, own, follow)
+        s["keys"] = _inside(clip, plan, i, own, follow)
     was, move = {**P.DEF, **s}, {k: s.pop(k) for k in ("to", "keys") if s.get(k) and to != "track"}
     waits = bool(move.get("keys")) and _waits(was, move["keys"][0])
     s["aim"] = to

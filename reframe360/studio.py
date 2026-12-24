@@ -321,7 +321,15 @@ class Studio:
     @action
     def drop_key(self, path, plan, shot, key):
         """Takes keyframe number `key` out of a shot. -> {plan}, not saved"""
-        return dict(plan=edit.drop_key(self.clip(path), plan, int(shot), int(key)))
+        c = self.clip(path)
+        return dict(plan=edit.drop_key(c, plan, int(shot), int(key), self.follow(c)))
+
+    @action
+    def move_key(self, path, plan, shot, key, t):
+        """Moves keyframe number `key` of a shot to second t, as far as those next to it leave room. -> {plan, t}, not saved"""
+        c = self.clip(path)
+        plan, t = edit.move_key(c, plan, int(shot), int(key), float(t), self.follow(c))
+        return dict(plan=plan, t=t)
 
     # --- people and things ---
     @action

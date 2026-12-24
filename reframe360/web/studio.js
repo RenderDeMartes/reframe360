@@ -18,6 +18,7 @@ export class Studio {
     this.solve = latest(plan => this.solving(plan));
     this.store = later(() => this.saving(), 350);
     this.nudge = latest(pose => this.edit("frame", { t: this.t, pose }, "pose " + Object.keys(pose)));
+    this.moveKey = latest((...a) => this.movingKey(...a));
     this.refresh = later(() => this.reload(), 120);
     this.report = later(() => this.telling(), 500);
     this.keys = e => this.key(e); addEventListener("keydown", this.keys);
@@ -92,6 +93,11 @@ export class Studio {
   at(t) { const s = this.plan.shots; let i = s.length - 1; while (i > 0 && s[i].start > t + .008) i--; return i; }
   end(i) { return this.plan.shots[i + 1]?.start ?? this.info.seconds; }
   when(t) { return clock(t, 1); }
+  swing(i) {                                            // the camera swings into shot i, or still into the one it was cut from (as plan.swing in Python). -> [when it began, how long it takes]
+    const s = this.plan.shots, long = n => s[n].transition ?? 1.2, on = n => s[n]?.goes_on && !long(n); let a = i, b = i; while (a && on(a)) a--; while (on(b + 1)) b++;
+    return [s[a].start, !a ? 0 : s[b + 1]?.goes_on === undefined ? Math.min(long(a), this.end(b) - s[a].start) : long(a)];
+  }
+  swingIn(i) { const s = this.plan.shots[i], [from, long] = this.swing(i); return s.goes_on && !s.transition ? Math.max(from + long - s.start, 0) : s.transition ?? 1.2; }
   seek(t) { this.view.steady = false; if (this.view.free && this.at(t) !== this.shot) this.view.leave(); this.view.reel.seek(t); }
   toggle() { const r = this.view.reel; if (!this.info?.preview) return; if (r.playing) r.pause(); else { this.view.steady = false; if (this.view.free && !this.view.map) this.view.leave(); this.view.intro = null; r.speed(this.plan.shots[this.shot].speed ?? 1); r.play(); } }
   step(frames) { this.view.reel.playing && this.view.reel.pause(); this.seek((Math.round(this.t * this.info.fps) + frames) / this.info.fps); }
@@ -134,7 +140,7 @@ export class Studio {
   }
   async edit(name, args, group) { const { plan } = await api(name, { path: this.path, plan: this.plan, ...args }); if (!this.gone) this.change(plan, group); return plan; }
   local(i, change, group) { const shots = this.plan.shots.map((s, k) => { if (k !== i) return s; const n = { ...s, ...change }; for (const x in n) if (n[x] === undefined) delete n[x]; return n; }); this.change({ ...this.plan, shots }, group); }
-  set(k, v) { this.view.steady = k !== "transition"; this.local(this.shot, { [k]: v }, `${this.shot} ${k}`); }
+  set(k, v) { this.view.steady = k !== "transition"; this.local(this.shot, { [k]: v, ...(k === "transition" && this.plan.shots[this.shot].goes_on && { goes_on: false }) }, `${this.shot} ${k}`); }
   all(k, v) { this.change({ ...this.plan, [k]: v }, k); }
   colour(change) { const look = { ...(change && this.plan.look), ...change }; for (const k in look) if (look[k] === undefined || (look[k] === 0 && k !== "lutMix")) delete look[k]; const plan = { ...this.plan, look }; if (!Object.keys(look).length) delete plan.look; this.change(plan, change && "look " + Object.keys(change)); }
   async lut(path) { await numbers("lut", { path }); this.colour({ lut: path, lutMix: 1 }); }
@@ -148,7 +154,7 @@ export class Studio {
   // --- framing ---
   adjust(pose) { if (this.view.free) this.view.look(pose); else { this.view.steady = true; this.nudge(pose); } }
   get pose() { return this.view.free || this.view.solved(true, Math.round(this.t * this.info.fps)); }      // the view that was turned by hand, or else what the shot shows at the playhead
-  marks(i = this.shot) { const s = this.plan.shots[i], end = this.end(i); return (s.keys || []).map((k, n) => ({ n, t: k.t })).filter(k => k.t > s.start - .008 && k.t < end + .008); }      // keyframes in this shot; those on the other side of a cut are not shown
+  marks(i = this.shot) { const s = this.plan.shots[i], end = this.end(i); return (s.keys || []).map((k, n) => ({ n, t: k.t })).filter(k => k.t > s.start - .008 && k.t < end + .008).map(({ n, t }) => ({ n, t: Math.min(t, end - 1 / this.info.fps) })); }      // keyframes in this shot; those on the other side of a cut are not shown, one at the very end is on the last picture
   get mark() { return this.marks().find(k => Math.abs(k.t - this.t) <= .6 / this.info.fps); }      // the keyframe under the playhead
   goMark(i, n) { this.seek(Math.min(this.plan.shots[i].keys[n].t, this.end(i) - 1.01 / this.info.fps)); }
   get nearStart() { const s = this.plan.shots[this.shot]; return this.t - s.start <= (this.end(this.shot) - s.start) / 2; }
@@ -201,16 +207,16 @@ export class Studio {
     if (first) say(this.marks().length > 1 ? "The camera now moves to this view. Drag the diamonds in the timeline to change when." : "Keyframe added. Go to another moment, turn the picture, and add the next one.");
   }
   async dropKey(n) { this.view.steady = true; await this.edit("drop_key", { shot: this.shot, key: n }); }
-  moveKey(i, n, t) {
-    const s = this.plan.shots[i], { t: was, ...view } = s.keys[n], { fps } = this.info, to = +clamp(Math.round(t * fps) / fps, Math.max(s.start, (s.keys[n - 1]?.t ?? -1) + .05), Math.min(this.end(i) - 1 / fps, (s.keys[n + 1]?.t ?? 1e9) - .05)).toFixed(3);
-    this.local(i, { ...(!n && was < s.start + .008 && view), keys: s.keys.map((k, x) => x === n ? { ...k, t: to } : k) }, `key ${i} ${n}`); this.seek(to);      // the shot waits for its first keyframe
+  async movingKey(from, i, n, t) {                      // from: the edit as it was when the keyframe was picked up
+    const { plan, t: to } = await api("move_key", { path: this.path, plan: from, shot: i, key: n, t }); if (this.gone) return;
+    this.change(plan, `key ${i} ${n}`); this.seek(to);
   }
   // n: the keyframe it is about, if any
   shotMenu(at, n = this.mark?.n) {
     const i = this.shot, s = this.plan.shots[i], none = n === undefined, pose = Object.fromEntries(["fov", "distance", "straight", "roll", "smooth", "lean", "fill"].filter(k => s[k] !== undefined).map(k => [k, s[k]]));
     menu(at, [(none || !!this.view.free) && [none ? "Add keyframe here" : "Change this keyframe", () => this.addKey(), "key", "K"], !none && ["Remove this keyframe", () => this.dropKey(n), "bin"], null,
       ["Split here", () => this.split(), "split", "S"], ["Remove this shot", this.plan.shots.length > 1 && (() => this.remove()), "bin", "Del"], [s.skip ? "Take back into the video" : "Leave out of the video", () => this.skip(), "cut", "X"], null,
-      ["Use this lens for every shot", this.plan.shots.length > 1 && (() => this.change({ ...this.plan, shots: this.plan.shots.map(x => Math.abs(x.pitch ?? 0) > 75 ? x : { ...x, ...pose }) })), "copy"], ["Earlier edits", () => this.earlier(at), "undo"], ["Start over with one shot", () => this.change({ ...this.plan, shots: [{ ...s, start: 0, skip: undefined }].map(({ skip, transition, ...x }) => x) }), "undo"], null, ["Keyboard", () => keysDialog(), "keyboard", "?"]]);
+      ["Use this lens for every shot", this.plan.shots.length > 1 && (() => this.change({ ...this.plan, shots: this.plan.shots.map(x => Math.abs(x.pitch ?? 0) > 75 ? x : { ...x, ...pose }) })), "copy"], ["Earlier edits", () => this.earlier(at), "undo"], ["Start over with one shot", () => this.change({ ...this.plan, shots: [{ ...s, start: 0, skip: undefined }].map(({ skip, transition, goes_on, ...x }) => x) }), "undo"], null, ["Keyboard", () => keysDialog(), "keyboard", "?"]]);
   }
 
   async earlier(at) {                                   // edits that an auto edit or Claude replaced

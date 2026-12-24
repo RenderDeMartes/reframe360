@@ -59,7 +59,7 @@ export class Inspector {
     const S = this.s, i = S.shot, s = S.plan.shots[i], aim = s.aim || "me", pose = () => S.view.free || S.view.solved(true), set = (k, v) => S.adjust({ [k]: v }), own = (k, d) => () => S.plan.shots[S.shot]?.[k] ?? d;
     const mark = MARK[aim], track = S.tracks.find(t => t.id === s.track), kind = s.keys ? "keys" : s.to ? "move" : "still";
     const pick = (label, k, o) => this.add(slider(label, { ...o, value: () => pose()[k], input: v => set(k, v) }));
-    const field = (label, k, d, o) => this.add(slider(label, { ...o, value: own(k, d), input: v => S.set(k, v), reset: d }));
+    const field = (label, k, d, o) => this.add(slider(label, { value: own(k, d), input: v => S.set(k, v), reset: d, ...o }));
     return [
       el("div.shot-head", el("h2", "Shot " + (i + 1), el("small", kind === "still" ? "" : kind === "move" ? "moving slowly" : "with keyframes")), button("", e => S.shotMenu(e.currentTarget), { icon: "more", cls: "quiet", title: "More" })),
       !S.info.photo && el("div.sec", el("h3", "The view follows"),
@@ -82,7 +82,7 @@ export class Inspector {
         s.fill && field("Size in the picture", "fill", .5, { min: .05, max: .95, step: .01, digits: 2, mark }),
         !S.info.photo && !S.info.flat && field("Bank with the camera", "lean", 0, { min: 0, max: 1, step: .01, digits: 2, title: "0 keeps the horizon level, 1 leans with the camera, for action" })),
       el("div.sec", el("h3", "Time"),
-        i > 0 && field("Swing in", "transition", 1.2, { min: 0, max: 5, step: .1, digits: 1, unit: " s", title: "How long the camera takes to swing over from the shot before. 0 is a hard cut." }),
+        i > 0 && field("Swing in", "transition", 1.2, { value: () => S.swingIn(S.shot), min: 0, max: 5, step: .1, digits: 1, unit: " s", title: "How long the camera takes to swing over from the shot before. 0 is a hard cut." }),
         this.add(choice([...new Set([...SPEEDS, s.speed ?? 1])].sort((a, b) => a - b).map(x => [x, x + "×"]), own("speed", 1), v => S.set("speed", v), "Speed")),
         this.add(toggle("Leave out of the video", () => !!S.plan.shots[S.shot]?.skip, () => S.skip()))),
       s.why && el("p.note", s.why)];
