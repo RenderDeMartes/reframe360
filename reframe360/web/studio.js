@@ -262,5 +262,5 @@ export class Studio {
     e.preventDefault(); Promise.resolve(go()).catch(x => say(x.message, "bad"));
   }
 
-  telling() { if (this.gone || !this.values) return; const v = this.view; api("here", { path: this.path, t: +this.t.toFixed(3), shot: this.shot, view: Object.fromEntries(POSE.map(k => [k, +v.pose[k].toFixed(2)])), looking_around: !!v.free, playing: v.reel.playing }).catch(x => { if (!(x instanceof Trouble)) throw x; }); }
+  telling() { if (this.gone || !this.values) return; const v = this.view, pose = v.free || v.solved(v.steady); api("here", { path: this.path, t: +this.t.toFixed(3), shot: this.shot, view: Object.fromEntries(POSE.map(k => [k, +pose[k].toFixed(2)])), looking_around: !!v.free, playing: v.reel.playing }).catch(x => { if (!(x instanceof Trouble)) throw x; }); }
 }
