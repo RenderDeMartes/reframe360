@@ -26,8 +26,8 @@ class Page:
         except urllib.error.HTTPError as e:
             return e.code, e.read()
 
-    def do(self, action, key=None, **arguments):
-        r = urllib.request.Request(f"{self.base}/api/{action}", json.dumps(arguments).encode(), {"X-Token": self.key if key is None else key})
+    def do(self, action, token=None, **arguments):
+        r = urllib.request.Request(f"{self.base}/api/{action}", json.dumps(arguments).encode(), {"X-Token": self.key if token is None else token})
         try:
             with urllib.request.urlopen(r, timeout=60) as a:
                 data = a.read()
@@ -48,7 +48,7 @@ def test_strangers_stay_out(page, flat):
     path = quote(str(flat.path))
     assert page.get("/")[0] == 200 and page.key.encode() in page.get("/")[1]
     assert page.get("/", Host="evil.example")[0] == 403                        # another web site that points its name at this computer
-    assert page.do("work", key="wrong")[0] == 403 and page.get(f"/cams?path={path}")[0] == 403
+    assert page.do("work", token="wrong")[0] == 403 and page.get(f"/cams?path={path}")[0] == 403
     assert page.get("/web/%2e%2e/server.py")[0] == 404 and page.get("/web/app.css")[0] == 200
     assert page.get(f"/media?k={page.key}&path={quote(str(flat.path))}")[0] in (400, 404)      # nothing but previews and finished videos
 
@@ -83,6 +83,21 @@ def test_open_change_and_save(page, flat):
     assert code == 200 and np.isfinite(way).all()
     assert page.do("save", path=path, plan=new["plan"])[0] == 200
     assert len(page.do("plan", path=path)[1]["plan"]["shots"]) == 2
+
+
+def test_keyframes_are_added_and_taken_out(page, flat):
+    """What a right-click in the picture does: a view here, another one there, and the camera moves in between."""
+    path, plan = str(flat.path), {"shots": [{"start": 0, "aim": "world"}]}
+    look = dict(pitch=0, roll=0, fov=80, distance=0.8, straight=0)
+    plan = page.do("frame", path=path, plan=plan, t=1.0, pose=dict(look, yaw=60), where="key")[1]["plan"]
+    keys = plan["shots"][0]["keys"]
+    assert [(k["t"], k["yaw"]) for k in keys] == [(0, 0), (1, 60)]
+    way = np.frombuffer(page.do("solve", path=path, plan=plan)[1], "<f4").reshape(2, flat.frames, -1)[1][:, 0]
+    assert way[0] == 0 and 25 < way[flat.frame(0.5)] < 35 and abs(way[-1] - 60) < 0.1
+    left = page.do("drop_key", path=path, plan=plan, shot=0, key=0)[1]["plan"]["shots"][0]
+    assert [k["yaw"] for k in left["keys"]] == [60] and left["yaw"] == 60
+    assert "keys" not in page.do("drop_key", path=path, plan={"shots": [left]}, shot=0, key=0)[1]["plan"]["shots"][0]
+    assert page.do("drop_key", path=path, plan=plan, shot=0, key=7) == (400, "there is no such keyframe")
 
 
 def test_a_folder_is_listed_with_its_clips(page, flat, camera):

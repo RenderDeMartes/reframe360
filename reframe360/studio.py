@@ -317,6 +317,11 @@ class Studio:
         """Removes a shot; the one before goes on. -> {plan}, not saved"""
         return dict(plan=edit.remove(plan, int(shot)))
 
+    @action
+    def drop_key(self, path, plan, shot, key):
+        """Takes keyframe number `key` out of a shot. -> {plan}, not saved"""
+        return dict(plan=edit.drop_key(self.clip(path), plan, int(shot), int(key)))
+
     # --- people and things ---
     @action
     def people(self, path, again=False):

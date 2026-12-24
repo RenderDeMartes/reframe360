@@ -13,7 +13,7 @@ It runs on your own computer. Your original files are never changed.
 
 - **Opens `.insv` and `.insp` files as they come from the camera.** No export from another program first. Finished 360 videos and photos (2:1) from any other camera work too.
 - **A join you do not see.** The app measures how far away things are all the way round the join and lines both lenses up there, so nothing shows twice. The cut itself moves to where it is least visible.
-- **A real 360 studio.** Look around by dragging, set a view, add slow moves, tiny planets and tunnels, change speed, leave parts out, balance the colours. The preview uses the same picture engine as the export, so what you see is what you get.
+- **A real 360 studio.** Look around by dragging and set a view. Right-click to add keyframes, and the camera moves from one view to the next. Add tiny planets and tunnels, change speed, leave parts out, balance the colours. The preview uses the same picture engine as the export, so what you see is what you get.
 - **Tracking.** The app finds the people in a clip and knows who holds the camera. Click on anybody, or on a car, a dog or a sign, and the view follows.
 - **Automatic edits.** One button gives you a finished vlog, a calm version, or a short with the best moments, in 16:9, 9:16 or any other shape. Works on many clips at once.
 - **Claude as your editor.** Write what you want in your own words. Claude listens to what is said, looks around the sphere, and leaves you an edit that you can still change by hand.
@@ -34,7 +34,8 @@ The first time the app writes down what is said in a clip, it fetches a speech m
 1. Press **Open folder** and choose the folder with your clips. Keep the `.lrv` files next to the `.insv` files: they make looking around faster.
 2. Open a clip. The app gets it ready in the background: it lines up both lenses, finds people and listens to what is said.
 3. Press **Auto edit**, or drag in the picture and press **Enter** to use that view. Press **?** for all keys.
-4. Press **Export**. The video is saved in a folder `reframe360` next to your clips.
+4. To move the camera, go to another moment, turn the picture, right-click it and choose **Add keyframe here**. Keyframes are the diamonds in the timeline: drag them in time, or right-click one to remove it.
+5. Press **Export**. The video is saved in a folder `reframe360` next to your clips.
 
 ## With Claude
 
@@ -77,7 +78,7 @@ Every edit is a small file, `reframe360/<clip>/plan.json`. The studio, Claude an
 | `fov` | Degrees from the top to the bottom of the picture |
 | `distance` | `0` is a plain lens, `0.8` the usual 360 look, `1` with `pitch` -90 a tiny planet |
 | `straight` | `1` keeps vertical lines straight, for buildings and rooms, `0` keeps the curved look |
-| `to`, `keys` | Where a slow move ends, or the points a free move goes through |
+| `to`, `keys` | Where a slow move ends, or the keyframes the camera goes through |
 | `transition` | Seconds to swing in, `0` for a cut |
 | `speed`, `skip` | Faster or slower, or left out |
 

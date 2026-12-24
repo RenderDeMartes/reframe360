@@ -46,7 +46,7 @@ export class Inspector {
     this.in = el("div.in"); this.root = el("aside.side.right", { "aria-label": "Settings" }, this.tabs, this.in);
   }
   // What the panel is made of. As long as this stays the same, only the values are refreshed: a slider in use is never replaced.
-  form() { const s = this.s.plan.shots[this.s.shot]; return JSON.stringify([this.tab, this.s.shot, s.aim, s.track, !!s.to, (s.keys || []).map(k => k.t), !!s.fill, !!s.skip, s.why, this.s.tracks.map(t => t.id + t.name), this.s.plan.shots.length, this.s.plan.look?.lut]); }
+  form() { const s = this.s.plan.shots[this.s.shot]; return JSON.stringify([this.tab, this.s.shot, s.aim, s.track, !!s.to, !!s.keys, this.s.marks(), !!s.fill, !!s.skip, s.why, this.s.tracks.map(t => t.id + t.name), this.s.plan.shots.length, this.s.plan.look?.lut]); }
   render(all) {
     if (!this.s.plan || !this.s.values) return;
     const form = this.form();
@@ -61,7 +61,7 @@ export class Inspector {
     const pick = (label, k, o) => this.add(slider(label, { ...o, value: () => pose()[k], input: v => set(k, v) }));
     const field = (label, k, d, o) => this.add(slider(label, { ...o, value: own(k, d), input: v => S.set(k, v), reset: d }));
     return [
-      el("div.shot-head", el("h2", "Shot " + (i + 1), el("small", kind === "still" ? "" : kind === "move" ? "moving slowly" : "free move")), button("", e => S.shotMenu(e.currentTarget), { icon: "more", cls: "quiet", title: "More" })),
+      el("div.shot-head", el("h2", "Shot " + (i + 1), el("small", kind === "still" ? "" : kind === "move" ? "moving slowly" : "with keyframes")), button("", e => S.shotMenu(e.currentTarget), { icon: "more", cls: "quiet", title: "More" })),
       !S.info.photo && el("div.sec", el("h3", "The view follows"),
         el("div.pick.aims", AIMS.filter(([v]) => v !== "me" || !S.info.flat || aim === "me").map(([v, i2, text, title]) => { const b = button(text, e => S.aim(v, e.currentTarget), { icon: i2, title }); b.setAttribute("aria-pressed", aim === v); b.style.setProperty("--mark", MARK[v]); return b; })),
         aim === "track" && button(track ? track.name : "Lost: choose again", e => S.chooseTrack(e.currentTarget), { icon: "person", title: "Follow somebody else" })),
@@ -72,10 +72,11 @@ export class Inspector {
         pick("Straight lines", "straight", { min: 0, max: 1, step: .01, digits: 2, title: "Keeps buildings and door frames upright" }),
         pick("Tilt", "roll", { min: -45, max: 45, from: 0, step: .5, digits: 1, unit: "°", title: "Turns the picture" })),
       el("div.sec", el("h3", "Movement"),
-        choice([["still", "Still", "The camera stays put"], ["move", "Slow move", "Glides from one view to another over the whole shot"], ["keys", "Free move", "Goes through as many views as you like"]], () => kind, v => S.moveKind(v), "Movement"),
+        choice([["still", "Still", "The camera stays put"], ["move", "Slow move", "Glides from one view to another over the whole shot"], ["keys", "Keyframes", "The camera goes from one view to the next, as many as you like"]], () => kind, v => S.moveKind(v), "Movement"),
         kind === "move" && el("div.ends", button("Start view", () => S.goEnd(0), { title: "Go to the start of the shot and change it there", "aria-pressed": S.nearStart }), button("End view", () => S.goEnd(1), { title: "Go to the end of the shot and change it there", "aria-pressed": !S.nearStart })),
         kind === "move" && el("p.note", "Go to one end, look where you want, then press Enter."),
-        kind === "keys" && el("div.keys", s.keys.map((k, n) => button(S.when(k.t), () => S.seek(k.t), { icon: "key", cls: "quiet num", title: "Go to this point. Right-click to remove it.", oncontextmenu: e => { e.preventDefault(); menu({ x: e.clientX, y: e.clientY }, [["Remove this point", () => S.dropKey(n), "bin"]]); } })), button("Add here", () => S.addKey(), { icon: "plus", title: "Another point of the move, at the playhead (K)" })),
+        kind === "keys" && el("div.keys", S.marks(i).map(({ n, t }) => this.add(Object.assign(button(S.when(t), () => S.goMark(i, n), { icon: "key", cls: "quiet num", title: "Go to this keyframe. Right-click to remove it.", oncontextmenu: e => { e.preventDefault(); menu({ x: e.clientX, y: e.clientY }, [["Remove this keyframe", () => S.dropKey(n), "bin"]]); } }), { update() { this.setAttribute("aria-pressed", S.mark?.n === n); } }))), button("Add here", () => S.addKey(), { icon: "plus", title: "A keyframe at the playhead (K)" })),
+        kind === "keys" && el("p.note", "Go to a moment, turn the picture, then right-click it and add a keyframe."),
         aim !== "world" && field("Smooth", "smooth", .5, { min: 0, max: 3, step: .05, digits: 2, unit: " s", title: "How lazily the view follows. More is calmer." }),
         aim === "track" && this.add(toggle("Zoom by itself", () => !!S.plan.shots[S.shot]?.fill, on => S.set("fill", on ? .5 : undefined), "Keeps the subject the same size")),
         s.fill && field("Size in the picture", "fill", .5, { min: .05, max: .95, step: .01, digits: 2, mark }),

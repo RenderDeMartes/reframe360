@@ -118,7 +118,10 @@ export function menu(at, items) {
   m.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px";
   m.style.top = (r.bottom + 6 + h > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6) + "px";
   m.querySelector("button:not(:disabled)")?.focus();
-  const off = e => { if (e.type === "keydown" ? e.key === "Escape" : !m.contains(e.target)) { m.remove(); removeEventListener("pointerdown", off, true); removeEventListener("keydown", off, true); if (e.type === "keydown") e.stopPropagation(); } };
+  const off = e => {                                    // a click beside the menu only closes it
+    const open = m.isConnected; if (open && (e.type === "keydown" ? e.key !== "Escape" : m.contains(e.target))) return;
+    m.remove(); removeEventListener("pointerdown", off, true); removeEventListener("keydown", off, true); if (open) e.stopPropagation();
+  };
   addEventListener("pointerdown", off, true);
   addEventListener("keydown", off, true);
   m.addEventListener("keydown", e => { const b = [...m.querySelectorAll("button:not(:disabled)")], i = b.indexOf(document.activeElement), d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); b[(i + d + b.length) % b.length].focus(); } });

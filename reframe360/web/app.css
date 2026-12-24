@@ -237,6 +237,7 @@ dialog pre { margin: 0; padding: 11px 12px; background: var(--room); border-radi
 .note { color: var(--dim); }
 .keys { display: flex; flex-wrap: wrap; gap: 5px; }
 .keys button { min-height: 28px; padding: 3px 8px; }
+.keys + .note { margin-bottom: 8px; }
 
 .folk { display: grid; gap: 4px; }
 .folk li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 9px; align-items: center; padding: 5px; border-radius: 8px; }
@@ -305,8 +306,9 @@ dialog pre { margin: 0; padding: 11px 12px; background: var(--room); border-radi
 .grip { position: absolute; z-index: 2; top: 0; bottom: 0; width: 11px; margin-left: -5.5px; cursor: ew-resize; }
 .grip::after { content: ""; position: absolute; left: 4.5px; top: 3px; bottom: 0; width: 2px; background: var(--ink); opacity: 0; border-radius: 1px; }
 .grip:hover::after, .grip.held::after { opacity: 1; }
-.dot { position: absolute; z-index: 2; bottom: 5px; width: 10px; height: 10px; margin-left: -5px; padding: 0; min-height: 0; background: var(--ink); border: 2px solid var(--panel); transform: rotate(45deg); border-radius: 2px; }
-.dot:hover { background: var(--orange); }
+.dot { position: absolute; z-index: 2; bottom: 6px; width: 13px; height: 13px; margin-left: -6.5px; padding: 0; min-height: 0; background: var(--ink); border: 2px solid var(--panel); transform: rotate(45deg); border-radius: 2px; }
+.dot::before { content: ""; position: absolute; inset: -6px; }      /* easier to catch */
+.dot:hover, .dot[aria-current=true] { background: var(--orange); }
 .wordlane { top: 94px; height: 46px; }
 .wordlane span { position: absolute; bottom: 3px; font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); cursor: pointer; text-shadow: 0 0 3px var(--panel), 0 0 6px var(--panel); padding-right: 6px; }
 .tracklane { top: 144px; height: 22px; }

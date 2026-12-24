@@ -137,7 +137,7 @@ export function playDialog(files, title) {                // finished videos of 
 }
 
 export function keysDialog() {
-  const keys = [["Space", "Play or pause"], ["← →", "One frame, with Shift one second"], ["↑ ↓", "Previous or next cut"], ["J L", "Five seconds back or on"], ["S", "Split: start a new shot"], ["Delete", "Remove the shot, the one before goes on"], ["X", "Leave the shot out"], ["Enter", "Use the view you looked at"], ["N", "New shot with this view"], ["K", "Point of a free move"], ["F", "Follow: click on somebody"], ["M", "Everything around the camera"], ["G", "Lines for composing"], ["E", "Export"], ["Ctrl Z", "Undo, with Shift redo"], ["Esc", "Back to the edit"]];
+  const keys = [["Space", "Play or pause"], ["← →", "One frame, with Shift one second"], ["↑ ↓", "Previous or next cut"], ["J L", "Five seconds back or on"], ["S", "Split: start a new shot"], ["Delete", "Remove the shot, the one before goes on"], ["X", "Leave the shot out"], ["Enter", "Use the view you looked at"], ["N", "New shot with this view"], ["K", "Add a keyframe, like a right-click"], ["F", "Follow: click on somebody"], ["M", "Everything around the camera"], ["G", "Lines for composing"], ["E", "Export"], ["Ctrl Z", "Undo, with Shift redo"], ["Esc", "Back to the edit"]];
   dialog("Keyboard", el("div.body", { style: { "grid-template-columns": "1fr 1fr", gap: "9px 28px" } }, keys.map(([k, t]) => el("div", { style: { display: "flex", gap: "12px", "align-items": "center" } }, el("span", { style: { flex: "0 0 78px", display: "flex", gap: "4px" } }, k.split(" ").map(x => el("kbd", x))), el("span", t)))));
 }
 

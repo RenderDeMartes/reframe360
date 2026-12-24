@@ -28,7 +28,11 @@ export class Timeline {
       if (e.ctrlKey || e.metaKey) { this.zoom.value = clamp(+this.zoom.value - e.deltaY * .0012, 0, 1); this.scale(+this.zoom.value, e.clientX - this.scroll.getBoundingClientRect().left); } else this.scroll.scrollLeft += e.deltaY + e.deltaX;
     }, { passive: false });
     this.scroll.addEventListener("pointerdown", e => this.press(e));
-    this.shots.addEventListener("contextmenu", e => { const b = e.target.closest(".sh"); if (!b) return; e.preventDefault(); this.s.seek(this.at(e)); studio.shotMenu({ x: e.clientX, y: e.clientY }); });
+    this.scroll.addEventListener("contextmenu", e => {
+      e.preventDefault(); if (!studio.values) return;
+      const dot = e.target.closest(".dot"), at = { x: e.clientX, y: e.clientY }, r = studio.view.reel; r.playing && r.pause();
+      if (dot) { studio.goMark(+dot.dataset.i, +dot.dataset.k); studio.shotMenu(at, +dot.dataset.k); } else { studio.seek(this.at(e)); studio.shotMenu(at); }
+    });
     (this.watch = new ResizeObserver(() => this.scale(+this.zoom.value))).observe(this.scroll);
     this.draw = later(() => this.fetch(), 350);
   }
@@ -58,7 +62,7 @@ export class Timeline {
       const i = +grip.dataset.i; grip.classList.add("held"); this.s.seek(this.s.plan.shots[i].start);
       drag(x => { const t = this.stick(this.at(x), i); this.s.move(i, t); this.s.seek(t); });
     } else if (dot) {
-      const { i, k } = dot.dataset, first = this.s.plan.shots[i].keys[k].t; this.s.seek(first);
+      const { i, k } = dot.dataset, first = this.s.plan.shots[i].keys[k].t; this.s.goMark(+i, +k);
       let moved = false;
       drag(x => { const t = this.at(x); if (!moved && Math.abs(t - first) * this.px < 4) return; moved = true; this.s.moveKey(+i, +k, t); });
     } else { this.s.seek(this.at(e)); drag(x => this.s.seek(this.at(x))); }
@@ -81,7 +85,7 @@ export class Timeline {
         swing > 0 && el("i.in-swing", { style: { width: Math.min(swing * this.px, w) + "px" } }),
         w > 22 && el("span.txt", el("b", i + 1), w > 60 && el("span", this.s.aimName(s)), w > 230 && s.why && el("span.dim", s.why)),
         (s.speed ?? 1) !== 1 && !s.skip && w > 30 && el("span.badge", s.speed + "×"), s.skip && w > 60 && el("span.badge", "left out"));
-      return [b, i > 0 && el("i.grip", { data: { i }, title: "Drag to move the cut", style: { left: x(s.start) } }), ...(s.keys || []).map((k, n) => el("button.dot", { type: "button", tabIndex: -1, data: { i, k: n }, title: "Point of the camera move. Drag it in time.", style: { left: x(k.t) } }))].filter(Boolean);
+      return [b, i > 0 && el("i.grip", { data: { i }, title: "Drag to move the cut", style: { left: x(s.start) } }), ...this.s.marks(i).map(({ n, t }) => el("button.dot", { type: "button", tabIndex: -1, data: { i, k: n }, title: "Keyframe. Drag it in time, right-click to remove it.", style: { left: x(t) } }))].filter(Boolean);
     }));
     this.words.replaceChildren(...(transcript || []).map((s, i) => el("span", { title: s.text, style: { left: x(s.start), "max-width": ((transcript[i + 1]?.start ?? info.seconds) - s.start) * this.px + "px" } }, s.text)));
     this.follow.replaceChildren(...tracks.slice(0, 4).flatMap((t, row) => runs(t.points).map(([a, b]) => el("i", { title: t.name, style: { left: x(a), width: Math.max((b - a) * this.px, 2) + "px", top: row * 6 + "px" } }))));
@@ -112,6 +116,8 @@ export class Timeline {
     this.head.style.transform = `translateX(${x}px)`;
     const text = clock(t, 2), [a, b] = [text, " / " + clock(this.s.info.seconds)];
     if (this.time.firstChild?.data !== a) this.time.replaceChildren(a, el("span", b));
+    const on = this.s.mark, dot = on ? this.shots.querySelector(`.dot[data-i="${this.s.shot}"][data-k="${on.n}"]`) : null;
+    if (dot !== this.lit) { this.lit?.removeAttribute("aria-current"); dot?.setAttribute("aria-current", "true"); this.lit = dot; }
     if (this.playing !== r.playing) { this.playing = r.playing; this.play.replaceChildren(icon(r.playing ? "pause" : "play")); }
     const from = this.scroll.scrollLeft, wide = this.scroll.clientWidth;
     if (r.playing && (x < from || x > from + wide - 40)) this.scroll.scrollLeft = x - wide * .12;

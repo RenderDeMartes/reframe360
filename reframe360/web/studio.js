@@ -100,7 +100,7 @@ export class Studio {
     if (!this.plan) return;
     const r = this.view.reel, i = this.shot;
     if (r.playing) this.flow(i);
-    this.line.place(); this.panels.moved(this.t);
+    this.line.place(); this.panels.moved(this.t); this.view.free && this.offer();
     if (i !== this.shown) { this.shown = i; this.line.now(); this.inspector.render(); } else if (!r.playing) this.inspector.render();
     this.report();
   }
@@ -147,15 +147,19 @@ export class Studio {
 
   // --- framing ---
   adjust(pose) { if (this.view.free) this.view.look(pose); else { this.view.steady = true; this.nudge(pose); } }
+  get pose() { return this.view.free || this.view.solved(true, Math.round(this.t * this.info.fps)); }      // the view that was turned by hand, or else what the shot shows at the playhead
+  marks(i = this.shot) { const s = this.plan.shots[i], end = this.end(i); return (s.keys || []).map((k, n) => ({ n, t: k.t })).filter(k => k.t > s.start - .008 && k.t < end + .008); }      // keyframes in this shot; those on the other side of a cut are not shown
+  get mark() { return this.marks().find(k => Math.abs(k.t - this.t) <= .6 / this.info.fps); }      // the keyframe under the playhead
+  goMark(i, n) { this.seek(Math.min(this.plan.shots[i].keys[n].t, this.end(i) - 1.01 / this.info.fps)); }
   get nearStart() { const s = this.plan.shots[this.shot]; return this.t - s.start <= (this.end(this.shot) - s.start) / 2; }
-  looked() {                                            // the picture was turned by hand, or let go
-    const v = this.view, s = this.plan.shots[this.shot], here = s.keys ? "Move through this view" : s.to ? (this.nearStart ? "Use as start view" : "Use as end view") : "Use for this shot", key = (v.free ? here : "") + v.picking;
+  looked() { this.offer(); this.inspector.render(); this.report(); }      // the picture was turned by hand, or let go
+  offer() {                                             // what can be done with this view
+    const v = this.view, s = this.plan.shots[this.shot], here = s.keys ? (this.mark ? "Change this keyframe" : "Add keyframe") : s.to ? (this.nearStart ? "Use as start view" : "Use as end view") : "Use for this shot", key = (v.free ? here : "") + v.picking;
     if (key !== this.barred) {
       this.barred = key; v.bar.hidden = !v.free && !v.picking; v.bar.classList.toggle("follow", v.picking); this.exportButton?.classList.toggle("go", !v.free || v.picking);      // one orange button at a time: the next thing to do
       v.bar.replaceChildren(...(v.picking ? [el("span", "Click on who or what to follow"), button("", () => v.pick(false), { icon: "close", cls: "quiet", title: "Stop choosing (Esc)" })]
-        : v.free ? [button(here, () => this.use(), { cls: "go", title: "The shot shows what you are looking at now (Enter)" }), button("New shot here", () => this.fresh(), { title: "A cut here, and a new shot with this view (N)" }), !s.keys && button("Add to a move", () => this.addKey(), { title: "The camera moves on to this view (K)" }), button("", () => v.leave(), { icon: "close", cls: "quiet", title: "Go back to the edit (Esc)" })].filter(Boolean) : []));
+        : v.free ? [button(here, () => this.use(), { cls: "go", title: "The shot shows what you are looking at now (Enter)" }), button("New shot here", () => this.fresh(), { title: "A cut here, and a new shot with this view (N)" }), !s.keys && button("Add keyframe", () => this.addKey(), { title: "The camera moves to this view (K)" }), button("", () => v.leave(), { icon: "close", cls: "quiet", title: "Go back to the edit (Esc)" })].filter(Boolean) : []));
     }
-    this.inspector.render(); this.report();
   }
   async use() {
     const v = this.view; if (!v.free) return;
@@ -184,19 +188,28 @@ export class Studio {
     this.view.steady = true; this.change((await api("frame", { path: this.path, plan, t: this.t, pose })).plan);
   }
   async moveKind(kind) {
-    const i = this.shot, now = this.view.free || this.view.solved(true); this.view.steady = true;
+    const i = this.shot, now = this.pose; this.view.steady = true;
     if (kind === "keys") return this.addKey();
     const { plan } = await api("frame", { path: this.path, plan: this.plan, t: this.t, pose: now, where: "all" });
     if (kind === "move") plan.shots[i].to = { fov: Math.max(20, Math.round((plan.shots[i].fov ?? 80) * .82)) };
     this.change(plan); if (kind === "move") say("The view now closes in slowly. Go to the end view to change where it ends.");
   }
   goEnd(k) { const i = this.shot, s = this.plan.shots[i]; this.view.leave(); this.view.reel.playing && this.view.reel.pause(); this.seek(k ? this.end(i) - 1.01 / this.info.fps : s.start); this.view.steady = true; this.view.dirty(); this.inspector.render(true); }
-  async addKey() { const v = this.view; v.steady = true; await this.edit("frame", { t: this.t, pose: v.free || v.solved(true), where: "key" }); await this.solve(this.plan); v.leave(); }
-  dropKey(n) { const i = this.shot, s = this.plan.shots[i], keys = s.keys.filter((_, k) => k !== n); if (keys.length > 1) return this.local(i, { keys }); const { t, ...pose } = keys[0]; this.local(i, { ...pose, keys: undefined }); }
-  moveKey(i, k, t) { const s = this.plan.shots[i], keys = s.keys.map((x, n) => n === k ? { ...x, t: +clamp(t, Math.max(s.start, (s.keys[k - 1]?.t ?? -1) + .05), Math.min(this.end(i), (s.keys[k + 1]?.t ?? 1e9) - .05)).toFixed(3) } : x); this.local(i, { keys }, `key ${i} ${k}`); }
-  shotMenu(at) {
-    const i = this.shot, s = this.plan.shots[i], pose = Object.fromEntries(["fov", "distance", "straight", "roll", "smooth", "lean", "fill"].filter(k => s[k] !== undefined).map(k => [k, s[k]]));
-    menu(at, [["Split here", () => this.split(), "split", "S"], ["Remove this shot", this.plan.shots.length > 1 && (() => this.remove()), "bin", "Del"], [s.skip ? "Take back into the video" : "Leave out of the video", () => this.skip(), "cut", "X"], null,
+  async addKey() {
+    const v = this.view, first = !this.plan.shots[this.shot].keys; v.steady = true;
+    await this.edit("frame", { t: this.t, pose: this.pose, where: "key" }); await this.solve(this.plan); v.leave();
+    if (first) say(this.marks().length > 1 ? "The camera now moves to this view. Drag the diamonds in the timeline to change when." : "Keyframe added. Go to another moment, turn the picture, and add the next one.");
+  }
+  async dropKey(n) { this.view.steady = true; await this.edit("drop_key", { shot: this.shot, key: n }); }
+  moveKey(i, n, t) {
+    const s = this.plan.shots[i], { t: was, ...view } = s.keys[n], { fps } = this.info, to = +clamp(Math.round(t * fps) / fps, Math.max(s.start, (s.keys[n - 1]?.t ?? -1) + .05), Math.min(this.end(i) - 1 / fps, (s.keys[n + 1]?.t ?? 1e9) - .05)).toFixed(3);
+    this.local(i, { ...(!n && was < s.start + .008 && view), keys: s.keys.map((k, x) => x === n ? { ...k, t: to } : k) }, `key ${i} ${n}`); this.seek(to);      // the shot waits for its first keyframe
+  }
+  // n: the keyframe it is about, if any
+  shotMenu(at, n = this.mark?.n) {
+    const i = this.shot, s = this.plan.shots[i], none = n === undefined, pose = Object.fromEntries(["fov", "distance", "straight", "roll", "smooth", "lean", "fill"].filter(k => s[k] !== undefined).map(k => [k, s[k]]));
+    menu(at, [(none || !!this.view.free) && [none ? "Add keyframe here" : "Change this keyframe", () => this.addKey(), "key", "K"], !none && ["Remove this keyframe", () => this.dropKey(n), "bin"], null,
+      ["Split here", () => this.split(), "split", "S"], ["Remove this shot", this.plan.shots.length > 1 && (() => this.remove()), "bin", "Del"], [s.skip ? "Take back into the video" : "Leave out of the video", () => this.skip(), "cut", "X"], null,
       ["Use this lens for every shot", this.plan.shots.length > 1 && (() => this.change({ ...this.plan, shots: this.plan.shots.map(x => Math.abs(x.pitch ?? 0) > 75 ? x : { ...x, ...pose }) })), "copy"], ["Earlier edits", () => this.earlier(at), "undo"], ["Start over with one shot", () => this.change({ ...this.plan, shots: [{ ...s, start: 0, skip: undefined }].map(({ skip, transition, ...x }) => x) }), "undo"], null, ["Keyboard", () => keysDialog(), "keyboard", "?"]]);
   }
 

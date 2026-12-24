@@ -6,7 +6,7 @@ import json
 import time
 
 import numpy as np
-from scipy.interpolate import PchipInterpolator
+from scipy.interpolate import CubicHermiteSpline, PchipInterpolator
 from scipy.ndimage import gaussian_filter1d
 from scipy.spatial.transform import Rotation as Rot
 
@@ -25,7 +25,7 @@ FORMAT = """{
      tiny planet: aim world, pitch -90, fov 145, distance 1. Tunnel: the same with pitch 90
   "straight": 0-1 (default 0; 0 = Insta360's curved look, 1 = vertical lines stay straight, for buildings, rooms and landscapes; 0.5 = in between),
   "to": optional {"yaw","pitch","roll","fov","distance","straight"} reached at the end of the shot, for a slow pan, tilt or push-in,
-  "keys": optional list of {"t": clip seconds inside the shot, and any of the same six values}, for a free camera move through several points,
+  "keys": optional keyframes, a list of {"t": clip seconds inside the shot, and any of the same six values}: the camera starts with the shot's own values and moves from one keyframe to the next,
   "transition": seconds spent swinging in from the previous shot, starting at "start" (default 1.2; 0 = hard cut),
   "smooth": 0-3 s, how lazily "me" and "track" follow (default 0.5),
   "fill": optional 0.05-0.95, only with "track": zoom by itself so that the subject fills this part of the picture height,
@@ -127,6 +127,16 @@ def ease(x):
     return x * x * (3 - 2 * x)
 
 
+def through(points, t):
+    """Values at the seconds `t` on the way through all points [(second, value)]: never beyond them, with a gentle start and a gentle stop."""
+    x, y = np.array(points, float).T
+    if len(x) < 2:
+        return np.full(len(t), y[0])
+    slope = PchipInterpolator(x, y)(x, 1)
+    slope[[0, -1]] = 0
+    return CubicHermiteSpline(x, y, slope)(np.clip(t, x[0], x[-1]))
+
+
 class Follow:
     """The moving directions a shot can follow, worked out once and shared by all shots of a plan."""
 
@@ -206,15 +216,12 @@ def solve(clip, plan, tracks=None, follow=None):
 
     def pose(s, end, idx):
         tt, v = t[idx], {}
-        if s.get("keys"):
-            points = [{"t": s["start"]}] + [k for k in s["keys"] if s["start"] < k["t"]] + ([{"t": end, **s["to"]}] if s.get("to") else [])
+        if s.get("keys"):                                # those on the other side of a cut count as well: moving the cut does not change the way
             for n in POSE:
-                at = [(p["t"], p.get(n)) for p in points]
-                at[0] = at[0][0], next((k[n] for k in s["keys"] if k["t"] <= s["start"] and n in k), s[n])
-                known = [(a, b) for a, b in at if b is not None]
-                known = [k for j, k in enumerate(known) if j == 0 or k[0] > known[j - 1][0] + 1e-6]
-                x, y = np.array(known).T
-                v[n] = np.full(len(tt), y[0]) if len(x) < 2 else PchipInterpolator(x, y)(np.clip(tt, x[0], x[-1]))
+                at = [(k["t"], k[n]) for k in s["keys"] + [{"t": end, **(s.get("to") or {})}] if n in k]
+                if not at or at[0][0] > s["start"]:
+                    at.insert(0, (s["start"], s[n]))
+                v[n] = through([p for j, p in enumerate(at) if j == 0 or p[0] > at[j - 1][0] + 1e-6], tt)
         else:
             to, k = s.get("to") or {}, ease((tt - s["start"]) / max(end - s["start"], 1e-6))
             for n in POSE:
@@ -326,10 +333,12 @@ def doubts(clip, plan, follow=None, heard=None):
                 out.append(f"the swing {at} turns {turned:.0f} degrees in {swing:.1f} s; {calm:.1f} s would be calmer")
             else:
                 out.append(f"the swing {at} gets fast, up to {top:.0f} degrees a second, because what it follows turns quickly just then; start it a little earlier or later, or cut")
-        to = s.get("to") or {}
-        if abs(to.get("yaw", s["yaw"]) - s["yaw"]) > 180:
-            near = s["yaw"] + (to["yaw"] - s["yaw"] + 180) % 360 - 180
-            out.append(f"the pan {at} goes the long way round, from yaw {s['yaw']:.0f} to {to['yaw']:.0f}; for the short way write {near:.0f}")
+        keys = s.get("keys") or []
+        yaws = [s["yaw"]] * (not keys or keys[0]["t"] > start) + [k["yaw"] for k in keys + [s.get("to") or {}] if "yaw" in k]
+        far = next(((x, y) for x, y in zip(yaws, yaws[1:]) if abs(y - x) > 180), None)
+        if far:
+            near = far[0] + (far[1] - far[0] + 180) % 360 - 180
+            out.append(f"the pan {at} goes the long way round, from yaw {far[0]:.0f} to {far[1]:.0f}; for the short way write {near:.0f}")
         elif s["aim"] == "world" and len(speed[m:b - 1]) and np.percentile(speed[m:b - 1], 90) > 40:
             out.append(f"the pan {at} is fast, up to {np.percentile(speed[m:b - 1], 90):.0f} degrees a second")
         if s["aim"] == "track" and (who := follow.track(s["track"])) is not None:

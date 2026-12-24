@@ -62,7 +62,7 @@ class Reel {
 export class Viewer {
   constructor(studio) {
     this.s = studio; this.free = null; this.map = false; this.picking = false; this.thirds = false; this.plain = false; this.boxes = new Map();
-    this.canvas = el("canvas.view", { tabIndex: 0, "aria-label": "The picture. Drag to look around, use the wheel to zoom." });
+    this.canvas = el("canvas.view", { tabIndex: 0, "aria-label": "The picture. Drag to look around, use the wheel to zoom, right-click for keyframes." });
     this.dial = new Dial(pose => this.look(pose), () => this.ahead());
     this.lines = el("canvas.maplines"); this.grid = el("div.thirds", { hidden: true });
     this.message = el("div.message"); this.doing = el("div.doing", { hidden: true });
@@ -98,8 +98,8 @@ export class Viewer {
   moved(fresh) { if (fresh && this.reel.source) this.sphere.picture(this.reel.source); this.s.moved(); this.dirty(); }
 
   // --- the pose on the screen ---
-  solved(own) {
-    const v = own ? this.s.own : this.s.values, f = Math.min(this.reel.frame, v.length / 6 - 1) * 6;
+  solved(own, frame = this.reel.frame) {
+    const v = own ? this.s.own : this.s.values, f = clamp(frame, 0, v.length / 6 - 1) * 6;
     return Object.fromEntries(POSE.map((n, i) => [n, v[f + i]]));
   }
   // steady: while a shot is being changed at its beginning, it is shown as it is, without the swing from the shot before
@@ -222,6 +222,7 @@ export class Viewer {
       else this.s.toggle();
     };
     c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
+    this.root.addEventListener("contextmenu", e => { e.preventDefault(); if (!this.s.values) return; this.reel.playing && this.reel.pause(); this.s.shotMenu({ x: e.clientX, y: e.clientY }); });
     c.addEventListener("wheel", e => { e.preventDefault(); const p = this.pose; this.look({ fov: clamp(p.fov * Math.exp(clamp(e.deltaY, -120, 120) * .0011), 20, 160) }); }, { passive: false });
   }
 }
