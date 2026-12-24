@@ -76,9 +76,10 @@ def test_the_world_stays_put_and_has_no_seam(camera, join):
 AT = np.arange(stitch.PLACES) * 360 / stitch.PLACES
 
 
-def stray(front, back, beside=None, where=None, n=30):
+def stray(front, back, beside=None, where=None, n=30, lamps=1.0):
     """What the join takes for stray light when the lenses show these colours (0..255) at the cut, `where`: only at these angles.
-    `beside`: the back lens a few degrees away from the cut. -> by angle, more in the front lens in linear light"""
+    `beside`: the back lens a few degrees away from the cut. `lamps`: how bright the things are that both lenses see elsewhere.
+    -> by angle, more in the front lens in linear light"""
     light = np.ones((n, 3, stitch.PLACES, 8), np.float32)
     light[..., :3] = light[..., 3:6] = 0.02
     where = slice(None) if where is None else where
@@ -88,7 +89,8 @@ def stray(front, back, beside=None, where=None, n=30):
         light[:, 1:, where, 3:6] = (np.array(beside) / 255) ** 2
     flat = np.zeros((n, stitch.NP), np.float32)
     unknown = np.zeros((n, stitch.PLACES, 7), np.float32)
-    return stitch._finish(flat, flat + 0.5, flat + 1, flat + 3, unknown, light, 10.0)[-1][n // 2]
+    lamps = np.full((n, 2, stitch.PLACES, 3), lamps, np.float16)
+    return stitch._finish(flat, flat + 0.5, flat + 1, flat + 3, unknown, light, lamps, 10.0)[-1][n // 2]
 
 
 @pytest.mark.parametrize("n", [1, 30, 2050])               # long clips are worked through in slices
@@ -97,11 +99,18 @@ def test_stray_light_in_one_lens_is_found(n):
     assert np.allclose(found, [(20 ** 2 - b ** 2) / 255 ** 2 for b in (40, 50, 120)], atol=0.006)
 
 
+def test_stray_light_comes_from_something_bright():
+    """A sleeve close to one lens looks lighter than the dark coat that the other lens sees. Without a lamp or a window there is no stray light."""
+    assert np.abs(stray([20, 20, 20], [120, 110, 100], lamps=0.0)).max() < 0.005
+
+
 def test_an_outline_is_not_taken_for_stray_light():
-    """A hand in one lens and the floor in the other: right at the cut only, or wider, but only over a few degrees round the ring."""
+    """A hand in one lens and the floor in the other: right at the cut only, or wider, but only over a few degrees round the ring,
+    or an arm all along where the stick is."""
     assert np.abs(stray([200, 150, 130], [80, 75, 80], beside=[200, 150, 130])).max() < 0.01
     for middle in (120, 200, 330):
         assert np.abs(stray([200, 150, 130], [80, 75, 80], where=np.abs(AT - middle) < 6)).max() < 0.03, middle
+    assert np.abs(stray([200, 150, 130], [20, 20, 20], where=np.abs(AT - 90) < 34)).max() < 0.01
 
 
 def test_the_glass_differs_a_little_and_always_alike():
@@ -143,12 +152,16 @@ def test_no_edge_is_left_by_stray_light(camera):
         n = len(luma)
         y, x = (np.mgrid[0:n, 0:n] + 0.5) / n - 0.5
         luma[:, first:] += 70 * (white - black) / 255 * np.exp(-((x - 0.42) ** 2 + (y + 0.1) ** 2) / 0.12)
+        luma[:, first:][(x - 0.2) ** 2 + (y + 0.05) ** 2 < 0.06 ** 2] = white                     # the lamp itself
         return np.clip(luma, 0, white).astype(np.uint8)
 
     every, (w, h) = stitch.spacing(camera), (1024, 512)
     with camera.stage() as st:
         frames = ((f, [(lit(luma, len(luma)), chroma)]) for f, [(luma, chroma)] in camera.proxy_frames(every))
-        out = stitch._finish(*stitch.measure_frames(st, camera, frames), camera.fps / every)
+        raw = stitch.measure_frames(st, camera, frames)
+    front, back = raw[-1].astype(float).max((0, 2, 3))
+    assert back > front + 0.1                                                      # only the back lens sees the lamp
+    out = stitch._finish(*raw, camera.fps / every)
     plain, evened = stitch.Join(every, *out[:3], *(0 * x for x in out[3:])), stitch.Join(every, *out)
 
     a, b = np.meshgrid((np.arange(w) + 0.5) / w * 360 - 180, (np.arange(h) + 0.5) / h * 180 - 90)

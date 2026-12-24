@@ -19,7 +19,7 @@ from scipy.ndimage import gaussian_filter1d
 from . import calibrate
 from .gpu import HEAD, LIB
 
-VERSION = 8
+VERSION = 9
 NP = 512                                     # angles round the ring
 ROW = 0.125                                  # degrees per band row
 ROWS = 217                                   # band rows, e = -13.5 .. 13.5
@@ -31,6 +31,7 @@ MID = ROWS // 2
 REACH = 11.0
 PER_SECOND = 15                              # measurements per second of footage
 HUES, PLACES = 64, 128                       # angles at which the colours of the lenses are matched, and measured
+SKY = 64, 18                                 # what one lens sees, in pieces of 5.6 degrees: round the ring, and from beyond it to the middle
 TILES = 8                                    # pictures of many moments are kept as 8 x 8 tiles on one sheet
 BATCH, EDGE = TILES * TILES, 4               # batches overlap, so that nothing jumps where they meet
 WRAP = 48                                    # the ring is closed by running on past its end
@@ -250,6 +251,35 @@ void main() {
   q = vec4(b.rgb / max(b.a, 1e-6), min(b.a / max(n, 1.0), 1.0));
 }"""
 
+BURNT = HEAD + LIB + f"""
+const vec2 SKY = vec2({SKY[0]}.0, {SKY[1]}.0);
+""" + """
+out vec4 o;                         // how much of this piece of what one lens sees is burnt out, in red, green and blue
+uniform int side; uniform vec2 corner;
+void main() {
+  vec3 n = vec3(0.0);
+  for (int i = 0; i < 100; i++) {
+    vec2 p = gl_FragCoord.xy - corner - 0.5 + (vec2(i % 10, i / 10) + 0.5) / 10.0;
+    float a = 2.0 * PI * p.x / SKY.x, e = (p.y / SKY.y * 101.25 - 11.25) * RAD;
+    vec3 v = vec3(cos(e) * cos(a), cos(e) * sin(a), side == 0 ? sin(e) : -sin(e)) * cam[4];
+    n += step(0.975, lens(side, side == 0 ? seen(v, M0, L0) : seen(v, M1, L1), vec2(0.0), vec2(0.0)));
+  }
+  o = vec4(n / 100.0, 1.0);
+}"""
+
+
+def _spill():
+    """How much light a burnt out piece of the view can spill on each place of the ring: a lot next to it, little far away. (pieces, PLACES)"""
+    a = np.radians((np.arange(SKY[0] * 4) + 0.5) * 90 / SKY[0])
+    e = np.radians((np.arange(SKY[1] * 4) + 0.5) * 101.25 / 4 / SKY[1] - 11.25)[:, None]
+    phi = np.radians((np.arange(PLACES) + 0.5) * 360 / PLACES)
+    away = np.degrees(np.arccos(np.clip(np.cos(e)[..., None] * np.cos(a[:, None] - phi), -1, 1)))
+    size = np.cos(e) * 360 / len(a) * 101.25 / len(e)                  # square degrees
+    return (size[..., None] / (away ** 2 + 25)).reshape(SKY[1], 4, SKY[0], 4, PLACES).sum((1, 3)).reshape(-1, PLACES).astype(np.float32)
+
+
+_SPILL = _spill()
+
 
 class Matcher:
     """Measures the ring on the graphics card, up to 64 moments at a time."""
@@ -272,14 +302,25 @@ class Matcher:
 
     def add(self, tile, cam):
         """Compares both lenses at one moment (the pictures now loaded) and keeps the result as number `tile`."""
-        flat = []
+        flat, (maps, values) = [], self.stage.sources()
         for side, (_, tex) in enumerate(self.bands(cam, tile=tile)):
+            corner = (tile % TILES * SKY[0], (tile // TILES * 2 + side) * SKY[1])
+            self.stage.run(BURNT, self._burnt(), maps, (*corner, *SKY), corner=corner, cam=cam, side=side, **values)
             into, t = self.stage.target(f"flat{side}", (NP, ROWS), 4, "f2")
             self.stage.run(FLATTEN, into, [("B", tex)], corner=(tile % TILES * NP, tile // TILES * ROWS))
             flat.append(t)
         into, _ = self.stage.target("costs", (NP * TILES, STATES * TILES), 1, "f1")
         corner = (tile % TILES * NP, tile // TILES * STATES)
         self.stage.run(COST, into, [("A", flat[0]), ("B", flat[1])], (*corner, NP, STATES), corner=corner)
+
+    def _burnt(self):
+        return self.stage.target("burnt", (SKY[0] * TILES, SKY[1] * TILES * 2), 4, "f1")[0]
+
+    def lamps(self, count):
+        """How much stray light the burnt out things that each lens sees could cause, by place of the ring: (count, front and back, PLACES, rgb)"""
+        seen = np.frombuffer(self._burnt().read(components=3, alignment=1), np.uint8).reshape(TILES, 2, SKY[1], TILES, SKY[0], 3)
+        seen = seen.transpose(0, 3, 1, 5, 2, 4).reshape(BATCH, 2, 3, -1)[:count] / np.float32(255)
+        return (seen @ _SPILL).transpose(0, 1, 3, 2).astype(np.float16)
 
     def _sheet(self, name, data):
         """(moments, angles, values) numbers -> a picture on the card."""
@@ -345,7 +386,7 @@ class Matcher:
                 np.concatenate([front[..., :3], back[..., :3], front[..., 3:], back[..., 3:]], -1).reshape(n, 3, PLACES, 8).astype(np.float16))
 
     def moments(self, count):
-        """Everything about the first `count` moments: cut, parallax, sureness, disagreement, colours, light."""
+        """Everything about the first `count` moments: cut, parallax, sureness, disagreement, colours, light, lamps."""
         cuts, moves = self.solve(count)
         fine, sure = self.refine(cuts, moves)
         # again, now knowing what the moments before and after say
@@ -353,7 +394,7 @@ class Matcher:
         want_move = steady(_median(fine, 5), sure)
         cuts, moves = self.solve(count, (want_cut, want_move, np.full_like(want_move, 0.14)))
         fine, sure = self.refine(cuts, moves)
-        return CUTS[cuts], fine, sure, *self.colours(CUTS[cuts], fine)
+        return CUTS[cuts], fine, sure, *self.colours(CUTS[cuts], fine), self.lamps(count)
 
 
 def steady(value, sure, dt=2, dx=3, st=1.2, sx=1.5, same=0.6):
@@ -448,7 +489,7 @@ def _middle(x, w, axis):
 def _roomy():
     """0 at the stick, where the camera's body leaves hardly any overlap and mostly a hand to see, 1 where there is plenty. (PLACES)"""
     low, high = limits()
-    return np.clip(((high - low).reshape(PLACES, -1).mean(1) - 9) / 6, 0, 1)
+    return np.clip(((high - low).reshape(PLACES, -1).mean(1) - 12) / 3, 0, 1)
 
 
 def _glass(colour, apart, per_second):
@@ -472,17 +513,22 @@ def _glass(colour, apart, per_second):
     return np.clip(tone, -0.8, 0.8), hue.reshape(HUES, -1, 3).mean(1)
 
 
-def _stray(light, apart, g):
+def _stray(light, lamps, apart, g):
     """Light that only one lens catches: from a lamp just outside its view, or from the sun on the glass.
     -> how much more of it the front lens has, in linear light (n, PLACES, 3), and how sure that is (n, PLACES, 1), moment by moment
 
     It is broad: it must be there on both sides of the cut and at the angles next to it too. The outline of something near is not:
     there the lenses really see different things. The same goes for the hand on the stick, where the camera's body leaves little room.
-    Such places, and those that are burnt out, take what their neighbours say."""
+    And it must come from somewhere: that lens sees something burnt out, big or close enough to flood it.
+    Places where that does not fit, and those that are burnt out, take what their neighbours say."""
     light = light.astype(np.float32)
     a, b = _even(np.sqrt(light[..., :3]), -g) ** 2, _even(np.sqrt(light[..., 3:6]), g) ** 2
     more, use, tells = a - b, light[..., 6], light[..., 7]
-    here, evidence = more[:, 0], use * tells
+    here = more[:, 0]
+    strong = np.abs(here).argmax(-1)[..., None]
+    most, could = (np.take_along_axis(x, strong, -1)[..., 0] for x in (here, np.where(here > 0, lamps[:, 0], lamps[:, 1])))
+    could = 0.01 + 3 * could.astype(np.float32)           # about twice the worst lamp in many hours of footage
+    evidence = use * tells * (np.clip(2 - np.abs(most) / could, 0, 1) * _roomy())[:, None]   # and an arm at the stick must not vouch for itself
     noise = ((0.006 * (np.sqrt(a[:, 0]) + np.sqrt(b[:, 0]) + 0.05)) ** 2).sum(-1)[:, None]
     power = (here ** 2).sum(-1)[:, None] + noise
 
@@ -497,31 +543,31 @@ def _stray(light, apart, g):
     long = np.clip((long / np.maximum(total, 1e-6) - 0.55) / 0.25, 0, 1)
     long = long * long * (3 - 2 * long)
     calm = np.clip(1.5 - apart.reshape(len(apart), PLACES, -1).mean(2) / 20, 0.05, 1)
-    w = (evidence[:, 0] * broad * long * calm * _roomy())[..., None]
+    w = (evidence[:, 0] * broad * long * calm)[..., None]
 
     def spread(x):                                        # mostly the place itself, but where that knows nothing, whoever does
         return sum(k * gaussian_filter1d(x, s, axis=1, mode="wrap") for k, s in ((1, 0.8), (0.06, 3), (0.004, 9)))
     now, sure = spread(here * w), spread(w)
-    return now / (sure + 2e-5), sure / (sure + 0.03)      # a flash is bright, which tells little, but the dark before and after must not outvote it
+    return now / (sure + 2e-6), sure / (sure + 0.03)      # a flash is bright, which tells little, but the dark before and after must not outvote it
 
 
-def _haze(light, apart, tone, hue, per_second):
+def _haze(light, lamps, apart, tone, hue, per_second):
     """The same over time, for the renderer: (n, HUES, 3)"""
     there = np.stack([0.75 * hue + 0.25 * np.roll(hue, 1, 0), 0.75 * hue + 0.25 * np.roll(hue, -1, 0)], 1).reshape(PLACES, 3)      # as the shader reads it
     g = 0.5 * (tone[:, None, None] + there).astype(np.float32)
     some = [slice(i, i + 1024) for i in range(0, len(light), 1024)]                       # long clips would take a lot of memory at once
-    now, sure = (np.concatenate(x) for x in zip(*(_stray(light[i], apart[i], g[i]) for i in some)))
+    now, sure = (np.concatenate(x) for x in zip(*(_stray(light[i], lamps[i], apart[i], g[i]) for i in some)))
 
     def over(seconds):
         x, y = (gaussian_filter1d(v, seconds * per_second, axis=0, mode="nearest") for v in (now * sure, sure))
-        return x / (y + 1e-4)
+        return x / (y + 1e-5)
     slow, quick = over(0.3), over(0.04)
     moves = np.abs(quick - slow).max(-1, keepdims=True) * 255 / 0.4                       # in steps you would see in a dark place
     more = slow + (quick - slow) * np.clip((moves - 1) / 3, 0, 1)                         # calm where nothing changes, quick where a light passes
     return np.clip(more, -0.9, 0.9).reshape(len(more), HUES, -1, 3).mean(2)
 
 
-def _finish(cut, move, sure, apart, colour, light, per_second):
+def _finish(cut, move, sure, apart, colour, light, lamps, per_second):
     """Raw measurements over time -> what the renderer uses."""
     move = steady(_median(move, 3), sure)
     low, high = limits()
@@ -531,7 +577,7 @@ def _finish(cut, move, sure, apart, colour, light, per_second):
     cut = np.where(lo < hi, np.clip(cut, lo, np.maximum(lo, hi)), (lo + hi) / 2)
     room = np.minimum(cut - half - low, high - cut - half)
     tone, hue = _glass(colour, apart, per_second)
-    haze = _haze(light, apart, tone, hue, per_second)
+    haze = _haze(light, lamps, apart, tone, hue, per_second)
     # where both lenses show the same smooth thing (sky, walls) a wide blend hides the last bit of shading
     apart = gaussian_filter1d(gaussian_filter1d(apart, 2, axis=1, mode="wrap"), 0.2 * per_second, axis=0, mode="nearest")
     soft = 0.28 + 1.9 * np.exp(-(apart / 2.2) ** 2)
