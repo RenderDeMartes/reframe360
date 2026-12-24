@@ -3,7 +3,7 @@
   #define Name "360 Reframer"
 #endif
 #ifndef Version
-  #define Version "1.1.0"
+  #define Version "1.1.1"
 #endif
 #ifndef Source
   #define Source "..\dist\" + Name
