@@ -4,7 +4,9 @@ $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 $tmp = Join-Path $env:TEMP "reframe360-build"
 $py = "$tmp\venv\Scripts\python.exe"
-if (-not (Test-Path $py)) { python -m venv "$tmp\venv" }
+# Windows clears files out of the temp folder that nobody opened for a week. The rest would still build, but the program would lack parts. So the environment has to be whole.
+$whole = (Test-Path $py) -and $(& $py -c "import csv, glob, os, sys; s = os.path.join(sys.prefix, 'Lib', 'site-packages'); sys.exit(not all(os.path.exists(os.path.join(s, row[0])) for r in glob.glob(os.path.join(s, '*.dist-info', 'RECORD')) for row in csv.reader(open(r, encoding='utf-8', newline='')) if not row[0].endswith('.pyc')))"; -not $LASTEXITCODE)
+if (-not $whole) { python -m venv --clear "$tmp\venv" }
 & $py -m pip install -q -r "$root\requirements.txt" pyinstaller pytest
 if ($LASTEXITCODE) { throw "pip failed" }
 

@@ -21,7 +21,7 @@ It runs on your own computer. Your original files are never changed.
 
 ## Install
 
-Run `360-Reframer-1.0.0-setup.exe`. It needs no administrator rights and brings everything along.
+Download the installer from the [latest release](https://github.com/RenderDeMartes/reframe360/releases/latest) and run it. It needs no administrator rights and brings everything along.
 
 Windows may warn about an unknown publisher, because the installer is not signed. Choose **More info**, then **Run anyway**.
 
