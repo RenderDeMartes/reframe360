@@ -125,7 +125,7 @@ export class Studio {
     this.group = group; this.grouped = now;
     this.put(plan); this.unsaved = true; this.store();
   }
-  put(plan) { this.plan = plan; this.colours(); this.line.render(); this.buttons(); this.view.place(); return this.solve(plan); }
+  put(plan) { this.plan = plan; this.colours(); this.line.render(); this.buttons(); this.view.place(); this.panels.moved(this.t); return this.solve(plan); }
   undo() { if (!this.past.length) return; this.future.push(this.plan); this.group = null; this.put(this.past.pop()); this.unsaved = true; this.store(); }
   redo() { if (!this.future.length) return; this.past.push(this.plan); this.group = null; this.put(this.future.pop()); this.unsaved = true; this.store(); }
   async solving(plan) {
