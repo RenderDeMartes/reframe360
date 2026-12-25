@@ -60,6 +60,7 @@ def test_one_click_tells_claude_code_about_the_app(monkeypatch, tmp_path):
     def stand_in(args, **more):
         """Does what `claude mcp add` and `remove` do to its settings."""
         said.append(args[2:])
+        assert more["env"]["CLAUDE_CODE_SIMPLE"] == "1"       # without it, connecting can sign the user out of Claude Code
         what, rest = args[2], args[args.index("--") + 1:] if "--" in args else []
         servers = {"reframe360": {"type": "stdio", "command": rest[0], "args": rest[1:]}} if what == "add" else {}
         (tmp_path / ".claude.json").write_text(json.dumps({"mcpServers": servers}), encoding="utf-8")
@@ -77,3 +78,10 @@ def test_one_click_tells_claude_code_about_the_app(monkeypatch, tmp_path):
     assert claude.status()["connected"]
     claude.connect(False)
     assert not claude.status()["connected"]
+
+
+def test_a_signed_out_claude_code_says_what_to_do():
+    from reframe360 import claude
+    for answer in ("Not logged in \u00b7 Please run /login", "Failed to authenticate: OAuth session expired and could not be refreshed"):
+        assert "claude auth login" in claude._why(answer)
+    assert claude._why("Something else") == "Claude stopped: Something else"

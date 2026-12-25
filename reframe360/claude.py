@@ -1,6 +1,7 @@
 """Lets Claude Code, signed in with the user's own account, look at a clip and edit it."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -16,6 +17,7 @@ STEPS = {"clip_info": "Reading about the clip", "transcript": "Reading what is s
          "balance_colours": "Balancing the colours", "wait": "Waiting for that"}
 
 
+SIGNED_OUT = "Claude Code is signed out on this computer. Open a terminal, run \"claude auth login\" and sign in. Then ask again."
 ANSWER = ("When you are done, answer in two short sentences at most, addressed to the creator, in the language they wrote in (or else the one spoken in the clip): what the edit does now, "
           "and only if it matters, what you were unsure about. No tool names, no plan values.")
 
@@ -66,8 +68,9 @@ def connected():
 
 def connect(on=True):
     """Tells Claude Code about this program, for every new conversation, or takes it out again."""
+    env = {**clean(), "CLAUDE_CODE_SIMPLE": "1"}         # keeps away from the sign-in: so short a command can renew it and end before that is saved, which signs the user out
     def run(*args):
-        return subprocess.run([exe(), "mcp", *args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=HOME, env=clean(), timeout=60, **ff.NOWIN)
+        return subprocess.run([exe(), "mcp", *args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=HOME, env=env, timeout=60, **ff.NOWIN)
     HOME.mkdir(exist_ok=True)
     s = server()
     run("remove", "--scope", "user", "reframe360")       # it may have been somewhere else before
@@ -147,7 +150,7 @@ def edit(clip, text="", session=None, language=None, say=print, report=lambda x:
             elif m.get("type") == "result":
                 answer = m.get("result") or ""
                 if m.get("is_error"):
-                    raise RuntimeError("Claude stopped: " + answer[:400])
+                    raise RuntimeError(_why(answer))
         p.wait()
     finally:
         if p.poll() is None:
@@ -156,6 +159,11 @@ def edit(clip, text="", session=None, language=None, say=print, report=lambda x:
     if not answer and not changed:
         raise RuntimeError("Claude did not answer. " + tail[-300:])
     return answer, session, changed
+
+
+def _why(answer):
+    """What to tell the user when Claude Code gave up."""
+    return SIGNED_OUT if re.search(r"/login|authenticat", answer) else "Claude stopped: " + answer[:400]
 
 
 def _end(p):
